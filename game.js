@@ -498,9 +498,7 @@ function drawBuilding(b, t, opt = {}) {
   const ty = c[1] - top;
   if (b.upg) {
     const rem = (b.upg.end - now()) / 1000, k = clamp((now() - b.upg.start) / (b.upg.end - b.upg.start), 0, 1);
-    bar(c[0], ty - 12, 54, k, '#7ef0a0');
-    if (gemCost(rem) === 0) pill('✓ Gratuit ! ' + fmtT(rem), c[0], ty - 26, 'rgba(40,150,80,.95)');
-    else pill(fmtT(rem), c[0], ty - 26);
+    buildTimer(c[0], ty - 18, k, rem, gemCost(rem) === 0);
   }
   if (scene === 'home' && d.workers && b.lvl >= 1 && !b.upg && b.w === 0) pill('Aucun travailleur', c[0], ty - 10, 'rgba(150,40,40,.9)');
   if (scene === 'home' && d.prod && b.lvl >= 1 && b.store >= Math.max(10, d.store(b.lvl) * 0.03)) {
@@ -546,6 +544,27 @@ function levelPlaque(b, t) {
     ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(4, -3); ctx.lineTo(0, -3); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
+}
+// minuteur de chantier : marteau, temps restant et barre de progression
+function buildTimer(x, y, k, rem, free) {
+  const w = 104, h = 24, x0 = x - w / 2, y0 = y - h / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,10,24,.88)'; ctx.strokeStyle = free ? '#7ef0a0' : 'rgba(243,220,148,.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 8); ctx.fill(); ctx.stroke();
+  // barre de progression au fond de la pastille
+  ctx.save(); ctx.beginPath(); ctx.roundRect(x0 + 2, y0 + 2, w - 4, h - 4, 6); ctx.clip();
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, free ? '#6af09a' : '#58c878'); g.addColorStop(1, free ? '#1f9a52' : '#2a7a44');
+  ctx.globalAlpha = 0.85; ctx.fillStyle = g; ctx.fillRect(x0 + 2, y0 + 2, (w - 4) * clamp(k, 0, 1), h - 4); ctx.restore();
+  // marteau
+  ctx.save(); ctx.translate(x0 + 13, y); ctx.rotate(-0.6);
+  ctx.fillStyle = '#c8a070'; ctx.fillRect(-1.5, -2, 3, 11);
+  ctx.fillStyle = '#d8dce4'; ctx.strokeStyle = '#2a2430'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(-6, -7, 12, 6, 1.5); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(x0 + 25, y0 + 5); ctx.lineTo(x0 + 25, y0 + h - 5); ctx.stroke();
+  ctx.font = '800 13px Fredoka, Trebuchet MS, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)'; const tx = free ? 'Gratuit ' + fmtT(rem) : fmtT(rem);
+  ctx.strokeText(tx, x0 + 25 + (w - 25) / 2, y + 0.5); ctx.fillStyle = '#fff'; ctx.fillText(tx, x0 + 25 + (w - 25) / 2, y + 0.5);
+  ctx.restore();
 }
 function bar(x, y, w, k, col) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);

@@ -80,7 +80,8 @@ function dailyHtml() {
 // o : { win, title, stars, sub, rew, extra, a: { label, fn }, b: { label, fn } }
 function rewardScreen(o) {
   const ids = (S.squad && S.squad.length ? S.squad : Object.keys(S.heroes)).slice(0, 4);
-  const sil = ids.map((id, i) => { const u = GL.ok && GL.heroFull ? GL.heroFull(id, i) : null; return u ? `<img class="sil s${i}" src="${u}" alt="">` : ''; }).join('');
+  // pas de silhouettes : cristal de Lumérite entouré d'éclats
+  const sil = '<i class="shard k0"></i><i class="shard k1"></i><i class="shard k2"></i><i class="shard k3"></i>';
   const run = f => () => { modalOnClose = null; closeModal(); if (f) f(); return 'keep'; };
   openModal(() => `<div class="vic ${o.win ? 'win' : 'lose'}"><div class="vic-top"><div class="vic-rays"></div>${sil}<div class="vic-cup"><i></i></div></div>
       <div class="vic-band"><span>${o.title}</span></div></div>

@@ -652,7 +652,35 @@ const GL = { ok: false };
     const cr = new THREE.Group(); cr.position.set(0, 1.1, 0); g.add(cr);
     cr.add(mesh(boxGeo(0.05, 0.05, s * 0.6), mat('#e8c060'), 0, 0, 0));
     g.userData.anim.push(t => { cr.rotation.y = Math.sin(t * 0.8) * 0.8; });
+    scaffold(g, s - 0.2, 0.95);
     g.userData.top = 1.3 / PX;
+  }
+  // échafaudage en bois autour d'un bâtiment en construction ou en amélioration
+  function scaffold(g, s, h) {
+    const pole = mat('#6a4428', { tex: 'planks' }), plank = mat('#c09060', { tex: 'planks' }), half = s / 2 - 0.02;
+    const n = Math.max(2, Math.round(s * 1.2)), lv = Math.max(2, Math.round(h / 0.45)), dy = h / lv;
+    for (let i = 0; i <= n; i++) {
+      const u = -half + 2 * half * i / n;
+      for (const [x, z] of [[u, half], [half, u], [u, -half], [-half, u]]) box(g, 0.05, h + 0.12, 0.05, pole, x, 0.1, z);
+    }
+    for (let l = 1; l <= lv; l++) {
+      const y = 0.1 + dy * l;
+      for (const sd of [-1, 1]) { box(g, 2 * half + 0.06, 0.035, 0.035, pole, 0, y - 0.04, sd * half); box(g, 0.035, 0.035, 2 * half + 0.06, pole, sd * half, y - 0.04, 0); }
+      // passerelles de planches sur les faces visibles
+      box(g, 2 * half + 0.2, 0.025, 0.24, plank, 0.1, y - 0.07, half + 0.13); box(g, 0.24, 0.025, 2 * half, plank, half + 0.13, y - 0.07, 0);
+      for (const sd of [-1, 1]) box(g, 0.03, 0.18, 0.03, pole, sd * (half - 0.1), y - 0.07, half + 0.24);
+      box(g, 2 * half, 0.025, 0.025, pole, 0, y + 0.1, half + 0.24);
+    }
+    // contreventements en croix sur les faces visibles
+    for (let i = 0; i < n; i++) for (let l = 0; l < Math.min(lv, 2); l++) {
+      const u0 = -half + 2 * half * i / n, w = 2 * half / n, len = Math.hypot(w, dy), a = Math.atan2(w, dy), y = 0.1 + dy * l + dy / 2;
+      const b1 = mesh(boxGeo(0.025, len, 0.025), pole, u0 + w / 2, y, half + 0.01); b1.rotation.z = (i + l) % 2 ? a : -a; g.add(b1);
+      const b2 = mesh(boxGeo(0.025, len, 0.025), pole, half + 0.01, y, u0 + w / 2); b2.rotation.x = (i + l) % 2 ? a : -a; g.add(b2);
+    }
+    // bâche verte, seau de chantier et planches empilées
+    const tarp = mesh(boxGeo(2 * half * 0.55, dy * 1.6, 0.012), mat('#3f7a52', { rough: 0.95 }), -half * 0.35, 0.1 + dy * 1.1, half + 0.03); g.add(tarp);
+    for (let i = 0; i < 3; i++) box(g, 0.6, 0.04, 0.1, plank, half + 0.45, 0.02 + i * 0.045, -half + 0.3 + (i % 2) * 0.03);
+    cyl(g, 0.07, 0.06, 0.12, mat('#8a8a92', { metal: 0.6, rough: 0.4 }), half + 0.4, 0, half + 0.45, 10);
   }
   function buildRubble(g, b, s) {
     const r = seeded(b.id * 31);
@@ -810,6 +838,7 @@ const GL = { ok: false };
         BUILDERS[b.type](body, b, L);
         if (EVOLVE[b.type]) EVOLVE[b.type](body, L);
         if (b.type !== 'mur' && b.type !== 'coeur') { const k = 1 + 0.06 * (L - 1); body.scale.set(1 + 0.02 * (L - 1), k, 1 + 0.02 * (L - 1)); body.userData.top = (body.userData.top || 40) * k; }
+        if (b.upg && !ghost && b.type !== 'mur') scaffold(g, s + 0.1, Math.min(2.4, (body.userData.top || 40) * PX * 0.8));
         g.userData.top = body.userData.top; g.userData.smoke = body.userData.smoke; g.userData.smokeCol = body.userData.smokeCol;
         if (b.type !== 'mur') { levelDecor(g, b, L, s); clutter(g, b, s); }
         if (!ghost) mergeStatic(body);
@@ -1106,7 +1135,7 @@ const GL = { ok: false };
 
   /* ---------- synchronisation avec l'état du jeu ---------- */
   const built = new Map(); // id → { g, key }
-  function keyOf(b) { return [b.type, b.lvl, b.dead ? 1 : 0, b.lvl === 0 ? Math.round((b.upg ? (now() - b.upg.start) / (b.upg.end - b.upg.start) : 0) * 10) : '', b.type === 'reservoir' ? Math.round(S.res.ether / capOf('ether') * 10) : '', b.type === 'caserne' && S.squads ? S.squads.map(q => q.join(',')).join('/') + ':' + (typeof casernes === 'function' ? casernes().indexOf(b) : '') : '', b.x, b.y].join('|'); }
+  function keyOf(b) { return [b.type, b.lvl, b.upg ? 'u' : '', b.dead ? 1 : 0, b.lvl === 0 ? Math.round((b.upg ? (now() - b.upg.start) / (b.upg.end - b.upg.start) : 0) * 10) : '', b.type === 'reservoir' ? Math.round(S.res.ether / capOf('ether') * 10) : '', b.type === 'caserne' && S.squads ? S.squads.map(q => q.join(',')).join('/') + ':' + (typeof casernes === 'function' ? casernes().indexOf(b) : '') : '', b.x, b.y].join('|'); }
   function syncBuildings(list, t, ghost, hideId) {
     const seen = new Set();
     for (const b of list) {
