@@ -718,11 +718,12 @@ function collect(b) {
 
 /* ---------------- Modale générique ---------------- */
 let modalRender = null, modalActs = null, modalStatic = false;
-let modalHtml = '', modalPress = false, modalOpenedAt = 0;
+let modalHtml = '', modalPress = false, modalOpenedAt = 0, modalOnClose = null;
 function openModal(render, acts = {}, opts = {}) {
   if (!modalRender) sfx('open');
   modalRender = render; modalActs = acts; modalStatic = !!opts.static; modalHtml = '';
-  modalOpenedAt = performance.now();
+  modalOpenedAt = performance.now(); modalOnClose = opts.onClose || null;
+  $('#modal .sheet').classList.toggle('vic-sheet', !!opts.vic);
   $('#modal').classList.remove('hidden');
   refreshModal(true);
 }
@@ -741,7 +742,7 @@ function refreshModal(force) {
 $('#modal').addEventListener('pointerdown', () => { modalPress = true; });
 addEventListener('pointerup', () => { modalPress = false; });
 addEventListener('pointercancel', () => { modalPress = false; });
-function closeModal() { modalRender = null; $('#modal').classList.add('hidden'); if (scene === 'home') selected = null; }
+function closeModal() { const wasOpen = !!modalRender; modalRender = null; $('#modal').classList.add('hidden'); if (scene === 'home') selected = null; const f = modalOnClose; modalOnClose = null; if (wasOpen && f) f(); }
 $('#modal-body').addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled || !modalActs) return;

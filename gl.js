@@ -1283,6 +1283,22 @@ const GL = { ok: false };
       return portraits[id];
     } catch (e) { return null; }
   };
+  // héros en pied, détouré (silhouettes de l'écran de victoire), bras levé en signe de victoire
+  const fulls = {};
+  GL.heroFull = (id, pose = 0) => {
+    const key = id + ':' + pose;
+    if (fulls[key]) return fulls[key];
+    try {
+      if (!PR) GL.heroPortrait(id);
+      const h = makeHero(id); h.rotation.y = pose % 2 ? 0.5 : -0.5; pScene.add(h);
+      const u = h.userData; u.aR.rotation.x = -2.7; u.aR.rotation.z = 0.2; u.aL.rotation.x = pose % 2 ? -0.6 : 0.3; if (u.lL) { u.lL.rotation.x = 0.35; u.lR.rotation.x = -0.25; }
+      pCam.position.set(0, 0.75, 3.1); pCam.lookAt(0, 0.62, 0);
+      PR.render(pScene, pCam);
+      fulls[key] = PR.domElement.toDataURL('image/png');
+      pScene.remove(h);
+      return fulls[key];
+    } catch (e) { return null; }
+  };
   // aperçus 3D des bâtiments pour le menu Construire
   const thumbs = {}; let tCam = null;
   GL.buildThumb = (type, lvl = 1) => {
