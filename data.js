@@ -29,6 +29,8 @@ const BUILD = {
     hp: l => 250 + 100 * l, top: '#3f8f9c', side: '#2a5f6a', h: 14, prod: 'ether', rate: l => 1200 * l, store: l => 1000 * l, workers: true },
   serre: { name: 'Serre céleste', desc: 'Cultive les vivres qui nourrissent tes colons.', size: 2, max: 25, res: 'cuivre', base: 120, t: 10,
     hp: l => 250 + 100 * l, top: '#6f9e52', side: '#4a6e36', h: 10, prod: 'vivres', rate: l => 1000 * l, store: l => 1500 * l, workers: true },
+  cantine: { name: 'Cantine', desc: "Tes villageois y prennent leurs repas. Place des cuisiniers aux fourneaux : chaque cuisinier prépare les repas de plusieurs colons. Un colon nourri à la cantine consomme 30 % de vivres en moins et garde le moral.", size: 2, max: 25, res: 'cuivre', base: 180, t: 15,
+    hp: l => 300 + 110 * l, top: '#c8784a', side: '#8a4e2e', h: 12, workers: true, seats: l => 8 + 4 * l, perCook: l => 3 + l },
   coffre: { name: 'Coffre-fort', desc: 'Stocke ton cuivre.', size: 2, max: 25, res: 'ether', base: 300, t: 20,
     hp: l => 400 + 200 * l, top: '#9c6b3a', side: '#694626', h: 12, capRes: 'cuivre', cap: l => 1500 * l * l },
   reservoir: { name: 'Réservoir de Lumérite', desc: 'Stocke ta Lumérite.', size: 2, max: 25, res: 'cuivre', base: 300, t: 20,
@@ -62,7 +64,7 @@ const BUILD = {
   mur: { name: 'Rempart', desc: 'Bloque les troupes au sol ennemies. Amélioration instantanée.', size: 1, max: 25, res: 'cuivre', base: 50, t: 0,
     hp: l => 300 * l, top: '#9aa3ad', side: '#6b737c', h: 12 },
 };
-const SHOP_ORDER = ['cabane', 'serre', 'mine', 'extracteur', 'grenier', 'coffre', 'reservoir', 'infirmerie', 'academie', 'phare', 'caserne', 'forge', 'chantier', 'canon', 'baliste', 'mur', 'atelier', 'quai', 'hangar'];
+const SHOP_ORDER = ['cabane', 'serre', 'cantine', 'mine', 'extracteur', 'grenier', 'coffre', 'reservoir', 'infirmerie', 'academie', 'phare', 'caserne', 'forge', 'chantier', 'canon', 'baliste', 'mur', 'atelier', 'quai', 'hangar'];
 
 // Nombre maximum par niveau du Cœur (index = niveau - 1)
 // Nombre maximum de chaque bâtiment selon le niveau du Cœur (1 à 25)
@@ -71,7 +73,7 @@ const LIM_RULES = {
   coeur: L => 1,
   mine: L => Math.min(8, 1 + Math.floor((L + 1) / 3)), extracteur: L => Math.min(8, 1 + Math.floor((L + 1) / 3)), serre: L => Math.min(8, 1 + Math.floor((L + 1) / 3)),
   coffre: L => Math.min(4, 1 + Math.floor(L / 5)), reservoir: L => Math.min(4, 1 + Math.floor(L / 5)), grenier: L => Math.min(4, 1 + Math.floor(L / 5)),
-  cabane: L => Math.min(12, 3 + Math.floor(L / 2)),
+  cabane: L => Math.min(12, 3 + Math.floor(L / 2)), cantine: L => L >= 12 ? 3 : L >= 6 ? 2 : 1,
   infirmerie: L => L >= 2 ? Math.min(3, 1 + Math.floor(L / 10)) : 0, academie: L => L >= 2 ? 1 : 0, phare: L => 1,
   atelier: L => 1, quai: L => Math.min(4, 1 + Math.floor(L / 6)), canon: L => Math.min(8, 1 + Math.floor(L / 3)),
   caserne: L => L >= 16 ? 4 : L >= 9 ? 3 : L >= 4 ? 2 : 1, // 1re dès le début, 2e au niv. 4, 3e au niv. 9, 4e au niv. 16 (5e : pack)

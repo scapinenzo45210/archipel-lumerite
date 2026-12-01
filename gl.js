@@ -385,6 +385,49 @@ const GL = { ok: false };
       g.userData.smoke = [0.65, 1.7, -0.6]; g.userData.smokeCol = '#d0ffe0';
       g.userData.top = 1.9 / PX;
     },
+    // Cantine : réfectoire en bois, cheminée des fourneaux, auvent, tables dehors et grande marmite sur le feu
+    cantine(g, b, L) {
+      const w = 1.55, d = 1.0, h = 0.62, x0 = -0.12, z0 = -0.38;
+      box(g, w + 0.06, 0.16, d + 0.06, mat('#9a96a0', { tex: 'stone' }), x0, 0.12, z0);
+      box(g, w, h, d, mat('#dcbc92', { tex: 'planks' }), x0, 0.28, z0);
+      for (const [px, pz] of [[1, 1], [1, -1], [-1, 1]]) box(g, 0.07, h, 0.07, mat('#5a3a22'), x0 + px * w / 2, 0.28, z0 + pz * d / 2);
+      box(g, w + 0.02, 0.07, d + 0.02, mat('#5a3a22'), x0, 0.28 + h - 0.07, z0);
+      win(g, 'z', 0, z0 + d / 2, x0 - 0.42, 0.5, 0.32, 0.22); win(g, 'z', 0, z0 + d / 2, x0 + 0.42, 0.5, 0.32, 0.22);
+      door(g, 'x', x0 + w / 2, 0, z0 + 0.05, 0.3, 0.44, '#7a4a2a', true);
+      roof(g, w, d, 0.46, '#9a3f2a', 'x', 0.28 + h, x0, z0);
+      // cheminée des fourneaux (fumée de cuisine)
+      box(g, 0.26, 0.8, 0.26, mat('#8a7a7a', { tex: 'stone' }), x0 - 0.5, 0.28 + h, z0 - 0.18);
+      box(g, 0.32, 0.06, 0.32, mat('#6a5a5a', { tex: 'stone' }), x0 - 0.5, 0.28 + h + 0.8, z0 - 0.18);
+      g.userData.smoke = [x0 - 0.5, 0.28 + h + 0.95, z0 - 0.18]; g.userData.smokeCol = '#e8e0d8';
+      // enseigne : bol fumant
+      const sg = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 20), mat('#f0e0c0'), x0, 0.28 + h + 0.12, z0 + d / 2 + 0.04); sg.rotation.x = Math.PI / 2; g.add(sg);
+      const bowl = mesh(new THREE.SphereGeometry(0.08, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#c8452a'), x0, 0.28 + h + 0.12, z0 + d / 2 + 0.07); g.add(bowl);
+      // auvent rayé au-dessus de la terrasse
+      const aw = mesh(boxGeo(1.3, 0.03, 0.55), mat('#c84a3a', { rough: 0.8 }), x0, 0.28 + h - 0.05, z0 + d / 2 + 0.27); aw.rotation.x = 0.28; g.add(aw);
+      for (let i = 0; i < 4; i++) { const st = mesh(boxGeo(0.12, 0.035, 0.56), mat('#f4ead8', { rough: 0.8 }), x0 - 0.48 + i * 0.32, 0.28 + h - 0.04, z0 + d / 2 + 0.27); st.rotation.x = 0.28; g.add(st); }
+      for (const sx of [-0.6, 0.6]) cyl(g, 0.025, 0.025, 0.72, mat('#5a3a22'), x0 + sx, 0.12, z0 + d / 2 + 0.5, 6);
+      // tables et bancs
+      const tab = mat('#a8784a', { tex: 'planks' }), nT = L >= 5 ? 2 : 1;
+      for (let k = 0; k < nT; k++) {
+        const tx = x0 - 0.3 + k * 0.62, tz = z0 + d / 2 + 0.42;
+        box(g, 0.5, 0.04, 0.24, tab, tx, 0.36, tz);
+        for (const [lx, lz] of [[-0.2, -0.08], [0.2, -0.08], [-0.2, 0.08], [0.2, 0.08]]) box(g, 0.035, 0.22, 0.035, mat('#5a3a22'), tx + lx, 0.12, tz + lz);
+        for (const bz of [-0.2, 0.2]) { box(g, 0.48, 0.03, 0.09, tab, tx, 0.24, tz + bz); box(g, 0.03, 0.1, 0.07, mat('#5a3a22'), tx - 0.2, 0.12, tz + bz); box(g, 0.03, 0.1, 0.07, mat('#5a3a22'), tx + 0.2, 0.12, tz + bz); }
+        for (const [px, pz] of [[-0.12, -0.04], [0.14, 0.05]]) { cyl(g, 0.035, 0.03, 0.035, mat('#e8dcc8'), tx + px, 0.38, tz + pz, 10); cyl(g, 0.028, 0.028, 0.005, mat('#c86a2a', { em: '#6a2a0a', ei: 0.4 }), tx + px, 0.413, tz + pz, 10); }
+      }
+      // marmite sur le feu de bois
+      const mx = 0.55, mz = 0.55;
+      for (let i = 0; i < 3; i++) { const lg = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 7), mat('#5a3a22'), mx, 0.15, mz); lg.rotation.z = Math.PI / 2; lg.rotation.y = i * 1.05; g.add(lg); }
+      for (let i = 0; i < 3; i++) { const a = i * 2.1; const leg = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.62, 5), mat('#3a3a42', { metal: 0.6, rough: 0.5 }), mx + Math.cos(a) * 0.18, 0.4, mz + Math.sin(a) * 0.18); leg.rotation.z = Math.cos(a) * 0.3; leg.rotation.x = -Math.sin(a) * 0.3; g.add(leg); }
+      const pot = mesh(new THREE.SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), mat('#2e2e34', { metal: 0.7, rough: 0.45 }), mx, 0.36, mz); g.add(pot);
+      const stew = mesh(new THREE.CircleGeometry(0.15, 16), mat('#d8782a', { em: '#a8400a', ei: 0.9 }), mx, 0.43, mz, false); stew.rotation.x = -Math.PI / 2; g.add(stew);
+      const fire = glowSprite(0xff8a30, 0.9, 0.9); fire.position.set(mx, 0.2, mz); g.add(fire);
+      const steam = glowSprite(0xfff4e0, 0.6, 0.35); steam.position.set(mx, 0.62, mz); g.add(steam);
+      g.userData.anim.push(t => { fire.material.opacity = 0.7 + Math.sin(t * 13) * 0.15 + Math.sin(t * 7.3) * 0.1; steam.position.y = 0.6 + ((t * 0.4) % 0.35); steam.material.opacity = 0.4 * (1 - ((t * 0.4) % 0.35) / 0.35); });
+      barrel(g, -0.85, 0.75, '#8a5a34'); crate(g, -0.85, 0.48, 0.2); sph(g, 0.08, mat('#e8c860'), -0.62, 0.2, 0.82, 8);
+      lantern(g, 0.88, -0.6, 0.12);
+      g.userData.top = 1.7 / PX;
+    },
     serre(g) {
       box(g, 1.7, 0.12, 1.6, mat('#6a4a30', { tex: 'planks' }), 0, 0.12, 0);
       for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { sph(g, 0.15, mat(i % 2 ? '#4fa04a' : '#5fb85a', { flat: true }), -0.6 + i * 0.4, 0.32, -0.5 + r * 0.5, 6); sph(g, 0.05, mat(['#ff6b5a', '#ffd34d', '#ff9a4a'][(i + r) % 3]), -0.55 + i * 0.4, 0.42, -0.45 + r * 0.5, 6); }
@@ -1026,6 +1069,7 @@ const GL = { ok: false };
   function addTool(p, kind) {
     const t = new THREE.Group(); t.position.y = -0.23;
     if (kind === 'pickaxe') { t.add(mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 5), mat('#8a6040'), 0, -0.15, 0.05)); const hd = mesh(new THREE.TorusGeometry(0.1, 0.018, 4, 8, Math.PI), mat('#b8c0cc', { metal: 0.8, rough: 0.3 }), 0, -0.32, 0.05); hd.rotation.z = Math.PI; t.add(hd); }
+    else if (kind === 'ladle') { t.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.38, 5), mat('#8a6040'), 0, -0.16, 0.05)); t.add(mesh(new THREE.SphereGeometry(0.045, 8, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#b8c0cc', { metal: 0.8, rough: 0.3 }), 0, -0.34, 0.05)); }
     else if (kind === 'can') t.add(mesh(boxGeo(0.12, 0.1, 0.08), mat('#5a8ab8', { metal: 0.4 }), 0, -0.05, 0.05));
     else t.add(mesh(boxGeo(0.03, 0.18, 0.03), mat('#a8b0bc', { metal: 0.8, rough: 0.3 }), 0, -0.09, 0.03));
     p.userData.aR.add(t);

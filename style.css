@@ -529,3 +529,18 @@ h3::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg
   .btn { padding: 10px 12px 11px; font-size: 13px; }
   #hud-bottom button { border-width: 2px; }
 }
+
+/* ---------- Croix rouge : toujours visible en haut de chaque menu, même en faisant défiler ---------- */
+#modal .close { position: sticky; top: 0; float: right; margin: -10px -6px -40px 0; width: 42px; height: 42px; font-size: 20px; z-index: 5;
+  background: radial-gradient(circle at 40% 35%, #ff7a6a, #e02a1a 55%, #7a0a04); }
+#modal .close:hover { filter: brightness(1.15); }
+
+/* ---------- Postes de travail : une silhouette par poste ---------- */
+.workers.wk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wk-t { flex: 1 1 220px; min-width: 0; font-size: 13px; }
+.wk-b { display: flex; gap: 6px; flex-wrap: wrap; }
+.vfs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.vf { width: 14px; height: 22px; display: inline-block; --c: rgba(255,255,255,.16);
+  background: radial-gradient(circle at 50% 22%, var(--c) 0 4.2px, transparent 4.8px), radial-gradient(ellipse 7px 9px at 50% 100%, var(--c) 0 98%, transparent 100%); }
+.vf.on { --c: #7ef0a0; filter: drop-shadow(0 0 3px rgba(126,240,160,.6)); }
+.vf.on.cook { --c: #ffb36a; filter: drop-shadow(0 0 3px rgba(255,160,80,.6)); }

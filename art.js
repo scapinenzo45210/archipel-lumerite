@@ -607,6 +607,7 @@ function drawBuildingArt(b, t, alpha = 1) {
       const sk = P(x + 0.25, y + 1.85, z); for (const dx of [0, 8]) { ctx.fillStyle = '#d8c8a0'; ctx.strokeStyle = OUT; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(sk[0] + dx, sk[1] - 5, 5, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       top = 62; break;
     }
+    case 'cantine':
     case 'cabane': {
       const p = walls(x + 0.2, y + 0.3, 1.55, 1.3, 24, z, '#ecd6ae', 6);
       timber(p.W, p.S, 6, 24); timber(p.S, p.E, 6, 24, '#5e3c24', false);

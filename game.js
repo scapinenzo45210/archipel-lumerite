@@ -37,7 +37,8 @@ let S = null;
 
 function addB(type, x, y, lvl) {
   const b = { id: S.nid++, type, x, y, lvl, upg: null };
-  if (BUILD[type].prod) { b.store = 0; b.w = 0; }
+  if (BUILD[type].prod) b.store = 0;
+  if (BUILD[type].workers) b.w = 0;
   S.b.push(b);
   return b;
 }
@@ -155,7 +156,14 @@ const fieldCons = () => coreLvl() * SURV.fieldCost * (S.field.over ? 2 : 1) * (1
 const fieldStrength = () => (S.field.on && S.res.ether > 0) ? coreLvl() * SURV.fieldPerCore * (S.field.over ? 1.5 : 1) * (1 + rb('champ')) : 0;
 const radiation = () => S.storm.on ? coreLvl() * SURV.fieldPerCore * SURV.stormFactor : SURV.radCalm;
 const fieldOK = () => fieldStrength() >= radiation();
-const foodCons = () => S.pop.n * SURV.foodPerColon * (1 + rb('ration'));
+// Cantine : les cuisiniers aux fourneaux préparent les repas ; un colon nourri à la cantine mange 30 % de vivres en moins
+const cantines = () => S.b.filter(b => b.type === 'cantine' && b.lvl >= 1);
+const cooks = () => cantines().reduce((a, b) => a + (b.w || 0), 0);
+const seats = () => cantines().reduce((a, b) => a + BUILD.cantine.seats(b.lvl), 0);
+const mealsCap = () => cantines().reduce((a, b) => a + (b.w || 0) * BUILD.cantine.perCook(b.lvl), 0);
+const fedCount = () => S.res.vivres > 0 ? Math.min(S.pop.n, seats(), mealsCap()) : 0;
+const fedRatio = () => S.pop.n ? fedCount() / S.pop.n : 1;
+const foodCons = () => (S.pop.n - fedCount() * 0.3) * SURV.foodPerColon * (1 + rb('ration'));
 const healRate = () => { const l = levelOf('infirmerie'); return (l ? BUILD.infirmerie.heal(l) : 0.2) * (1 + rb('soins')); };
 function prodRate(b) {
   const d = BUILD[b.type];
@@ -167,6 +175,7 @@ function moraleTarget() {
   let t = 100;
   if (S.res.vivres <= 0) t -= 45;
   if (!fieldOK()) t -= 35;
+  t -= Math.round(20 * (1 - fedRatio())); // colons qui ne mangent pas à la cantine
   if (S.pop.sick > S.pop.n * 0.3) t -= 10;
   if (S.pop.n > housing()) t -= 15;
   return clamp(t, 0, 100);
@@ -529,7 +538,7 @@ function drawWalker(w, t) {
   drawPerson(p[0], p[1], Object.assign({}, w.look, { dir: w.dir || 1, back: moving && w.back, moving, ph: t * 9 * w.sp + w.sp * 10, carry: w.carry, s: 0.95 }));
 }
 // ouvriers postés devant les bâtiments de production
-const JOBS = { mine: { tool: 'pickaxe', spots: [[1.95, 1.05], [1.55, 1.7]] }, serre: { tool: 'can', spots: [[2.05, 1.3], [1.2, 2.05]] }, extracteur: { tool: 'wrench', spots: [[1.95, 1.4], [0.6, 1.95]] } };
+const JOBS = { cantine: { tool: 'ladle', spots: [[1.35, 1.62], [1.95, 1.5]] }, mine: { tool: 'pickaxe', spots: [[1.95, 1.05], [1.55, 1.7]] }, serre: { tool: 'can', spots: [[2.05, 1.3], [1.2, 2.05]] }, extracteur: { tool: 'wrench', spots: [[1.95, 1.4], [0.6, 1.95]] } };
 function workerItems(list, t) {
   const out = [];
   for (const b of list) {

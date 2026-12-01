@@ -21,6 +21,11 @@ function openBuilding(b) {
       st += statBox('Capacité (chaque ressource)', fmt(d.cap(l)), nx(l2 => fmt(d.cap(l2))));
       st += statBox('Puissance du Champ', l * SURV.fieldPerCore, nx(l2 => l2 * SURV.fieldPerCore));
     }
+    if (b.type === 'cantine') {
+      st += statBox('Places assises', d.seats(l), nx(l2 => d.seats(l2)));
+      st += statBox('Repas par cuisinier', d.perCook(l) + ' colons', nx(l2 => d.perCook(l2) + ' colons'));
+      st += statBox('Colons nourris (toutes cantines)', `${fedCount()} / ${S.pop.n}`);
+    }
     if (d.housing) st += statBox('Logements', d.housing(l), nx(l2 => d.housing(l2)));
     if (d.heal) st += statBox('Soins', d.heal(l) + ' colon/min', nx(l2 => d.heal(l2) + ' colon/min'));
     if (b.type === 'phare') st += statBox('Niveau max des héros', 10 * l, nx(l2 => 10 * l2));
@@ -37,11 +42,7 @@ function openBuilding(b) {
       st += statBox('Meilleures unités', unTxt, nt && !b.upg ? '+ ' + nt.name : null);
     }
     let h = `<h2>${d.name} <small class="dim">niv. ${b.lvl}</small></h2><p class="desc">${d.desc}</p><div class="stats">${st}</div>`;
-    if (d.workers && b.lvl >= 1) {
-      h += `<div class="workers"><span>Travailleurs <b>${b.w}/${slots(b)}</b> · colons libres : ${healthy() - assigned()}</span>
-        <button class="btn sm" data-act="wm" ${b.w <= 0 ? 'disabled' : ''}>−</button>
-        <button class="btn sm" data-act="wp" ${b.w >= slots(b) || healthy() - assigned() <= 0 ? 'disabled' : ''}>+</button></div>`;
-    }
+    if (d.workers && b.lvl >= 1) h += workersPanel(b);
     if (b.type === 'caserne') h += squadPanel(casernes().indexOf(b), b);
     if (b.type === 'forge') h += forgePanel(b);
     if (b.type === 'chantier') h += chantierPanel(b);
@@ -76,8 +77,10 @@ function openBuilding(b) {
       else b.upg = { to: nl, start: now(), end: now() + tm * 1000 };
       save();
     },
-    wm: () => { S.pop.auto = false; b.w--; },
-    wp: () => { S.pop.auto = false; b.w++; },
+    wm: () => { S.pop.auto = false; if (b.w > 0) b.w--; },
+    wp: () => { S.pop.auto = false; if (b.w < slots(b) && healthy() > assigned()) b.w++; },
+    wfill: () => { S.pop.auto = false; while (b.w < slots(b) && healthy() > assigned()) b.w++; },
+    wempty: () => { S.pop.auto = false; b.w = 0; },
     collect: () => collect(b),
     field: () => openField(),
     army: () => openArmy(),
@@ -91,6 +94,19 @@ function openBuilding(b) {
     ...forgeActs(b),
     ...shipActs(),
   });
+}
+// postes de travail d'un bâtiment : une silhouette par poste, villageois affectés en vert
+function workersPanel(b) {
+  const free = healthy() - assigned(), cant = b.type === 'cantine', n = slots(b);
+  let fig = ''; for (let i = 0; i < n; i++) fig += `<i class="vf ${i < b.w ? 'on' : ''}${cant ? ' cook' : ''}"></i>`;
+  const what = cant ? `Chaque cuisinier nourrit ${BUILD.cantine.perCook(b.lvl)} colons.` : BUILD[b.type].prod ? `Production à ${Math.round(b.w / n * 100)} % (${fmt(prodRate(b))}/h).` : '';
+  return `<h3>${cant ? 'Cuisiniers aux fourneaux' : 'Villageois au travail'}</h3><div class="workers wk">
+    <div class="wk-t"><b>${b.w} / ${n}</b> <small>· villageois libres : <b class="${free > 0 ? 'ok' : 'warn'}">${free}</b> · ${what}</small><div class="vfs">${fig}</div></div>
+    <div class="wk-b"><button class="btn sm" data-act="wm" ${b.w <= 0 ? 'disabled' : ''}>−</button>
+    <button class="btn sm go" data-act="wp" ${b.w >= n || free <= 0 ? 'disabled' : ''}>+</button>
+    <button class="btn sm go" data-act="wfill" ${b.w >= n || free <= 0 ? 'disabled' : ''}>Remplir</button>
+    <button class="btn sm" data-act="wempty" ${b.w <= 0 ? 'disabled' : ''}>Vider</button></div></div>
+    ${S.pop.auto ? '' : '<p class="desc">Affectation manuelle (réactivable dans le menu Colons).</p>'}`;
 }
 // escouade d'une caserne : 3 emplacements, héros disponibles, escouade active
 function squadPanel(i, b) {
@@ -127,7 +143,8 @@ function openShop() {
       const nextLvl = LIMITS[type].findIndex(v => v > lim);
       const cost = costOf(type, 1), tm = timeOf(type, 1), full = n >= lim;
       const th = GL.ok && GL.buildThumb ? GL.buildThumb(type) : null;
-      h += `<div class="card bld ${type === 'caserne' && !countOf('caserne') ? 'new' : ''}"><div class="sw sw3d" style="background:radial-gradient(circle at 50% 60%, ${d.top}55, #1a1230 75%)">${th ? `<img src="${th}" alt="">` : ''}${type === 'caserne' && !countOf('caserne') ? '<em class="newtag">À construire !</em>' : ''}<i class="cnt">${n}/${lim}</i></div>
+      const isNew = (type === 'caserne' || type === 'cantine') && !countOf(type) && lim > 0;
+      h += `<div class="card bld ${isNew ? 'new' : ''}"><div class="sw sw3d" style="background:radial-gradient(circle at 50% 60%, ${d.top}55, #1a1230 75%)">${th ? `<img src="${th}" alt="">` : ''}${isNew ? '<em class="newtag">À construire !</em>' : ''}<i class="cnt">${n}/${lim}</i></div>
         <span class="t">${d.name}</span><span class="dim">${d.desc}</span><span>${n} / ${lim}</span>
         <span>${resIco(d.res)} ${fmt(cost)} · ${tm ? fmtT(tm) : 'instantané'}</span>
         ${full ? `<span class="lock">${lim === 0 ? '🔒 Se débloque au Cœur niv. ' + (nextLvl + 1) : nextLvl >= 0 ? `Limite atteinte (${n}/${lim}) · un de plus au Cœur niv. ${nextLvl + 1}` : 'Maximum atteint'}</span>` : S.res[d.res] < cost ? `<span class="lock">Pas assez de ${RES[d.res].name.toLowerCase()}</span>` : ''}
@@ -147,7 +164,8 @@ function openPopulation() {
     if (!fieldOK()) reasons.push('Champ trop faible contre les radiations (−35)');
     if (S.pop.sick > S.pop.n * 0.3) reasons.push('trop de malades (−10)');
     if (S.pop.n > housing()) reasons.push('surpeuplement (−15)');
-    let h = `<h2>Colons</h2><p class="desc">Tes colons travaillent dans les foreuses, puits et serres. Ils mangent des vivres et sont irradiés si le Champ de Lumérite ne les protège pas des radiations.</p>
+    if (fedRatio() < 1) reasons.push(`${S.pop.n - fedCount()} colon${S.pop.n - fedCount() > 1 ? 's' : ''} sans repas à la cantine (−${Math.round(20 * (1 - fedRatio()))})`);
+    let h = `<h2>Colons</h2><p class="desc">Tes colons travaillent dans les foreuses, puits et serres, et aux fourneaux de la cantine. Ils mangent des vivres et sont irradiés si le Champ de Lumérite ne les protège pas des radiations.</p>
       <div class="stats">
       ${statBox('Colons', `${S.pop.n} / ${housing()} logements`)}
       ${statBox('En bonne santé', healthy())}
@@ -155,6 +173,7 @@ function openPopulation() {
       ${statBox('Travailleurs', `${assigned()} (${healthy() - assigned()} libres)`)}
       ${statBox('Moral', Math.round(S.pop.morale) + ' %', `tend vers ${mt} %`)}
       ${statBox('Vivres', `${net >= 0 ? '+' : ''}${fmt(net)}/h`, `prod. ${fmt(fp)} · conso. ${fmt(fc)}`)}
+      ${statBox('Repas à la cantine', `${fedCount()} / ${S.pop.n} colons`, cantines().length ? `${cooks()} cuisinier${cooks() > 1 ? 's' : ''} · ${seats()} places` : 'construis une Cantine')}
       </div>`;
     h += `<p class="desc">${reasons.length ? 'Le moral baisse : ' + reasons.join(', ') + '.' : 'Tout va bien : les colons sont nourris et protégés.'}
       ${S.pop.morale >= 60 && S.pop.n < housing() ? ' De nouveaux colons arrivent régulièrement.' : S.pop.n >= housing() ? ' Construis des cabanes pour accueillir plus de colons.' : ' Il faut 60 % de moral pour attirer de nouveaux colons.'}
@@ -162,7 +181,7 @@ function openPopulation() {
     h += `<label class="toggle"><input type="checkbox" data-act="auto" ${S.pop.auto ? 'checked' : ''}> Affectation automatique des colons libres</label><h3>Postes de travail</h3><div class="rows">`;
     for (const b of producers()) {
       const d = BUILD[b.type];
-      h += `<div class="row"><span>${resIco(d.prod)} ${d.name} niv. ${b.lvl}</span><span class="dim">${fmt(prodRate(b))}/h</span>
+      h += `<div class="row"><span>${d.prod ? resIco(d.prod) : '🍲'} ${d.name} niv. ${b.lvl}</span><span class="dim">${d.prod ? fmt(prodRate(b)) + '/h' : (b.w || 0) * d.perCook(b.lvl) + ' repas'}</span>
         <span><button class="btn sm" data-act="wm:${b.id}" ${b.w <= 0 ? 'disabled' : ''}>−</button> <b>${b.w}/${slots(b)}</b>
         <button class="btn sm" data-act="wp:${b.id}" ${b.w >= slots(b) || healthy() - assigned() <= 0 ? 'disabled' : ''}>+</button></span></div>`;
     }
