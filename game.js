@@ -63,12 +63,13 @@ function newGame() {
   for (const k in TROOPS) if (S.army[k] == null) S.army[k] = 0;
   S.conv = [];
   addB('phare', 6 + o, 13 + o, 1); addB('cabane', 7 + o, 18 + o, 1); addB('cabane', 10 + o, 18 + o, 1);
+  addB('cantine', 13 + o, 18 + o, 1).w = 2;
   S.gv = 32;
   linkSquad();
 }
 function save() { if (S) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } } }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.v === 2) { S = d; if (S.field.auto === undefined) S.field.auto = true; if (!S.opts) S.opts = { music: true, sfx: true }; if (!S.gv) { for (const b of S.b) { b.x += 4; b.y += 4; } S.gv = 32; } migrateSquads(); return; } } catch (e) { /* sauvegarde illisible */ }
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.v === 2) { S = d; if (S.field.auto === undefined) S.field.auto = true; if (!S.opts) S.opts = { music: true, sfx: true }; if (!S.gv) { for (const b of S.b) { b.x += 4; b.y += 4; } S.gv = 32; } migrateSquads(); if (!S.b.some(b => b.type === 'cantine')) { const p = findSpot('cantine'); if (p) addB('cantine', p.x, p.y, 1); } return; } } catch (e) { /* sauvegarde illisible */ }
   newGame();
 }
 
@@ -163,7 +164,10 @@ const seats = () => cantines().reduce((a, b) => a + BUILD.cantine.seats(b.lvl), 
 const mealsCap = () => cantines().reduce((a, b) => a + (b.w || 0) * BUILD.cantine.perCook(b.lvl), 0);
 const fedCount = () => S.res.vivres > 0 ? Math.min(S.pop.n, seats(), mealsCap()) : 0;
 const fedRatio = () => S.pop.n ? fedCount() / S.pop.n : 1;
-const foodCons = () => (S.pop.n - fedCount() * 0.3) * SURV.foodPerColon * (1 + rb('ration'));
+const foodCons = () => fedCount() * SURV.foodPerColon * (1 + rb('ration')); // on ne mange qu'à la cantine
+const unhoused = () => Math.max(0, S.pop.n - housing()); // colons sans lit pour dormir
+const hungerPen = () => Math.round(40 * (1 - fedRatio()));
+const sleepPen = () => S.pop.n ? Math.round(30 * unhoused() / S.pop.n) : 0;
 const healRate = () => { const l = levelOf('infirmerie'); return (l ? BUILD.infirmerie.heal(l) : 0.2) * (1 + rb('soins')); };
 function prodRate(b) {
   const d = BUILD[b.type];
@@ -173,11 +177,10 @@ function prodRate(b) {
 const totalProd = res => producers().filter(b => BUILD[b.type].prod === res).reduce((a, b) => a + prodRate(b), 0);
 function moraleTarget() {
   let t = 100;
-  if (S.res.vivres <= 0) t -= 45;
   if (!fieldOK()) t -= 35;
-  t -= Math.round(20 * (1 - fedRatio())); // colons qui ne mangent pas à la cantine
+  t -= hungerPen(); // colons sans repas à la cantine
+  t -= sleepPen();  // colons sans lit
   if (S.pop.sick > S.pop.n * 0.3) t -= 10;
-  if (S.pop.n > housing()) t -= 15;
   return clamp(t, 0, 100);
 }
 function fixWorkers() {
@@ -188,11 +191,31 @@ function fixWorkers() {
     if (!b) break;
     b.w--;
   }
+  // cuisiniers automatiques : juste assez de cuisiniers pour que chaque colon ait son repas
+  if (S.pop.autoCook !== false && cantines().length) {
+    const want = () => Math.min(S.pop.n, seats());
+    let g2 = 300;
+    while (mealsCap() < want() && g2--) {
+      const c = cantines().filter(b => (b.w || 0) < slots(b)).sort((a, b) => BUILD.cantine.perCook(b.lvl) - BUILD.cantine.perCook(a.lvl))[0];
+      if (!c) break;
+      if (healthy() - assigned() <= 0) { // pas de villageois libre : on en prend un sur le poste le plus rempli
+        const o = producers().filter(b => b.type !== 'cantine' && b.w > 0).sort((a, b) => b.w / slots(b) - a.w / slots(a))[0];
+        if (!o) break; o.w--;
+      }
+      c.w = (c.w || 0) + 1;
+    }
+    g2 = 300;
+    while (g2--) { // cuisiniers en trop : ils retournent au travail
+      const c = cantines().filter(b => b.w > 0).sort((a, b) => BUILD.cantine.perCook(a.lvl) - BUILD.cantine.perCook(b.lvl))[0];
+      if (!c || mealsCap() - BUILD.cantine.perCook(c.lvl) < want()) break;
+      c.w--;
+    }
+  }
   if (!S.pop.auto) return;
   guard = 200;
   while (healthy() - assigned() > 0 && guard--) {
     const hungry = totalProd('vivres') < foodCons();
-    const free = producers().filter(b => b.w < slots(b));
+    const free = producers().filter(b => b.w < slots(b) && (b.type !== 'cantine' || S.pop.autoCook === false));
     if (!free.length) break;
     free.sort((a, b) => {
       const pa = hungry && a.type === 'serre' ? -1 : 0, pb = hungry && b.type === 'serre' ? -1 : 0;
@@ -509,9 +532,24 @@ function updateWalkers(dt) {
   }
   WALKERS.length = want;
   for (const w of WALKERS) {
-    if (w.wait > 0) { w.wait -= dt; if (w.wait <= 0) { const b = pick(S.b), s = BUILD[b.type].size; w.tx = b.x + rand(-0.4, s + 0.4); w.ty = b.y + s + rand(0.2, 0.6); } continue; }
+    if (w.inside > 0) { w.inside -= dt; if (w.inside <= 0) { w.inside = 0; w.home = null; w.wait = rand(0.5, 2); } continue; }
+    if (w.wait > 0) {
+      w.wait -= dt;
+      if (w.wait <= 0) {
+        // routine : aller manger à la cantine, aller dormir dans une cabane, ou flâner
+        const r = Math.random(), cant = S.b.filter(b => b.type === 'cantine' && b.lvl >= 1), cab = S.b.filter(b => b.type === 'cabane' && b.lvl >= 1);
+        let b, go = null;
+        if (!w.gift && r < 0.22 && cant.length && S.res.vivres > 0) { b = pick(cant); go = 'eat'; }
+        else if (!w.gift && r < 0.4 && cab.length) { b = pick(cab); go = 'sleep'; }
+        else b = pick(S.b);
+        const s = BUILD[b.type].size;
+        if (go) { w.tx = b.x + s * 0.5; w.ty = b.y + s + 0.25; w.go = go; w.home = b.id; }
+        else { w.tx = b.x + rand(-0.4, s + 0.4); w.ty = b.y + s + rand(0.2, 0.6); w.go = null; }
+      }
+      continue;
+    }
     const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-    if (d < 0.1) { w.wait = rand(1, 5); continue; }
+    if (d < 0.1) { if (w.go) { w.inside = w.go === 'sleep' ? rand(14, 28) : rand(6, 11); w.go = null; } else w.wait = rand(1, 5); continue; }
     const sp = w.sp * (S.storm.on ? 1.6 : 1);
     w.x += dx / d * sp * dt; w.y += dy / d * sp * dt;
   }
@@ -902,7 +940,7 @@ function renderIsland(dt, t) {
     items.push({ d: g.x + g.y + BUILD[g.type].size + 0.01, f: () => drawBuilding(g, t, { alpha: 0.7 }) });
   }
   if (battle) for (const u of Bt.units) items.push({ d: u.x + u.y + (u.air ? 100 : 0), f: () => drawUnit(u, t) });
-  else { updateWalkers(dt); for (const w of WALKERS) items.push({ d: w.x + w.y, f: () => drawWalker(w, t) }); items.push(...workerItems(list, t)); }
+  else { updateWalkers(dt); for (const w of WALKERS) if (!(w.inside > 0)) items.push({ d: w.x + w.y, f: () => drawWalker(w, t) }); items.push(...workerItems(list, t)); }
   const occ = occupancy(list);
   for (const p of PROPS) {
     const cell = occ[Math.floor(p.y) * GRID + Math.floor(p.x)];
@@ -959,6 +997,16 @@ function renderIsland3D(dt, t, battle, list) {
   }
   if (!battle && typeof drawGifts === 'function') {
     drawGifts(t);
+    // Zzz au-dessus des cabanes où des colons dorment, assiettes au-dessus de la cantine
+    for (const b of S.b) {
+      if (b.type !== 'cabane' && b.type !== 'cantine') continue;
+      const n = WALKERS.filter(w => w.inside > 0 && w.home === b.id).length; if (!n) continue;
+      const s = BUILD[b.type].size, c = iso(b.x + s / 2, b.y + s / 2), top = GL.topOf ? GL.topOf(b) : 50;
+      ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,10,40,.7)';
+      if (b.type === 'cabane') for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = Math.sin(k * Math.PI); ctx.font = `bold ${10 + i * 3}px Fredoka, sans-serif`; const x = c[0] + 10 + k * 14, y = c[1] - top - 10 - k * 26; ctx.strokeText('z', x, y); ctx.fillStyle = '#cfe0ff'; ctx.fillText('z', x, y); }
+      else { ctx.globalAlpha = 0.9; pill('🍽 ' + n, c[0] + 22, c[1] - top - 6); }
+      ctx.globalAlpha = 1;
+    }
     for (const w of S.waste || []) { const s = WASTE.kinds[w.kind].size, c = iso(w.x + s / 2, w.y + s / 2); if (w.clean) { bar(c[0], c[1] - 46, 46, (now() - w.clean.start) / (w.clean.end - w.clean.start), '#7ef0a0'); pill('🧹 ' + fmtT((w.clean.end - now()) / 1000), c[0], c[1] - 58); } }
   }
   drawFx(dt);

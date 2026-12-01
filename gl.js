@@ -1668,6 +1668,7 @@ const GL = { ok: false };
     if (!battle) {
       updateWalkers(dt);
       WALKERS.forEach((w, i) => {
+        if (w.inside > 0) return; // en train de manger ou de dormir à l'intérieur
         if (!w.look) w.look = randLook();
         if (!w.key) w.key = 'w' + Math.random();
         const m = person(w.key, w.look), moving = w.wait <= 0;

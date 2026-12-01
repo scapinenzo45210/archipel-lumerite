@@ -77,10 +77,11 @@ function openBuilding(b) {
       else b.upg = { to: nl, start: now(), end: now() + tm * 1000 };
       save();
     },
-    wm: () => { S.pop.auto = false; if (b.w > 0) b.w--; },
-    wp: () => { S.pop.auto = false; if (b.w < slots(b) && healthy() > assigned()) b.w++; },
-    wfill: () => { S.pop.auto = false; while (b.w < slots(b) && healthy() > assigned()) b.w++; },
-    wempty: () => { S.pop.auto = false; b.w = 0; },
+    wm: () => { manualW(b); if (b.w > 0) b.w--; },
+    wp: () => { manualW(b); if (b.w < slots(b) && healthy() > assigned()) b.w++; },
+    wfill: () => { manualW(b); while (b.w < slots(b) && healthy() > assigned()) b.w++; },
+    wempty: () => { manualW(b); b.w = 0; },
+    acook: () => { S.pop.autoCook = S.pop.autoCook === false; fixWorkers(); },
     collect: () => collect(b),
     field: () => openField(),
     army: () => openArmy(),
@@ -106,8 +107,11 @@ function workersPanel(b) {
     <button class="btn sm go" data-act="wp" ${b.w >= n || free <= 0 ? 'disabled' : ''}>+</button>
     <button class="btn sm go" data-act="wfill" ${b.w >= n || free <= 0 ? 'disabled' : ''}>Remplir</button>
     <button class="btn sm" data-act="wempty" ${b.w <= 0 ? 'disabled' : ''}>Vider</button></div></div>
-    ${S.pop.auto ? '' : '<p class="desc">Affectation manuelle (réactivable dans le menu Colons).</p>'}`;
+    ${cant ? `<label class="toggle"><input type="checkbox" data-act="acook" ${S.pop.autoCook !== false ? 'checked' : ''}> Cuisiniers automatiques : toujours assez de cuisiniers pour que chaque colon mange</label>
+      <p class="desc">Repas servis : <b class="${fedCount() < S.pop.n ? 'bad' : 'ok'}">${fedCount()} / ${S.pop.n}</b> colons${seats() < S.pop.n ? ' · <span class="warn">pas assez de places : améliore la cantine ou construis-en une autre</span>' : ''}${S.res.vivres <= 0 ? ' · <span class="bad">plus de vivres !</span>' : ''}</p>`
+      : S.pop.auto ? '' : '<p class="desc">Affectation manuelle (réactivable dans le menu Colons).</p>'}`;
 }
+const manualW = b => { if (b.type === 'cantine') S.pop.autoCook = false; else S.pop.auto = false; };
 // escouade d'une caserne : 3 emplacements, héros disponibles, escouade active
 function squadPanel(i, b) {
   if (i < 0 || i >= squadsOpen() && b.lvl >= 1) return '<p class="desc">Cette caserne est en surplus : toutes les escouades disponibles sont déjà ouvertes.</p>';
@@ -160,14 +164,13 @@ function openPopulation() {
     const fp = totalProd('vivres'), fc = foodCons(), net = fp - fc;
     const mt = moraleTarget();
     const reasons = [];
-    if (S.res.vivres <= 0) reasons.push('famine (−45)');
     if (!fieldOK()) reasons.push('Champ trop faible contre les radiations (−35)');
     if (S.pop.sick > S.pop.n * 0.3) reasons.push('trop de malades (−10)');
-    if (S.pop.n > housing()) reasons.push('surpeuplement (−15)');
-    if (fedRatio() < 1) reasons.push(`${S.pop.n - fedCount()} colon${S.pop.n - fedCount() > 1 ? 's' : ''} sans repas à la cantine (−${Math.round(20 * (1 - fedRatio()))})`);
-    let h = `<h2>Colons</h2><p class="desc">Tes colons travaillent dans les foreuses, puits et serres, et aux fourneaux de la cantine. Ils mangent des vivres et sont irradiés si le Champ de Lumérite ne les protège pas des radiations.</p>
+    if (unhoused()) reasons.push(`${unhoused()} colon${unhoused() > 1 ? 's' : ''} sans lit pour dormir (−${sleepPen()})`);
+    if (fedRatio() < 1) reasons.push(`${S.pop.n - fedCount()} colon${S.pop.n - fedCount() > 1 ? 's' : ''} sans repas à la cantine (−${hungerPen()})`);
+    let h = `<h2>Colons</h2><p class="desc">Tes colons travaillent dans les foreuses, puits et serres, et aux fourneaux de la cantine. Ils ne mangent qu'à la cantine et dorment dans les cabanes (un lit chacun). Ils mangent des vivres et sont irradiés si le Champ de Lumérite ne les protège pas des radiations.</p>
       <div class="stats">
-      ${statBox('Colons', `${S.pop.n} / ${housing()} logements`)}
+      ${statBox('Colons', `${S.pop.n} / ${housing()} lits`, unhoused() ? `${unhoused()} sans lit` : null)}
       ${statBox('En bonne santé', healthy())}
       ${statBox('Malades', S.pop.sick, S.pop.sick ? `soins : ${healRate().toFixed(1)}/min` : null)}
       ${statBox('Travailleurs', `${assigned()} (${healthy() - assigned()} libres)`)}

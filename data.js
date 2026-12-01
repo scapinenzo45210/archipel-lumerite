@@ -29,7 +29,7 @@ const BUILD = {
     hp: l => 250 + 100 * l, top: '#3f8f9c', side: '#2a5f6a', h: 14, prod: 'ether', rate: l => 1200 * l, store: l => 1000 * l, workers: true },
   serre: { name: 'Serre céleste', desc: 'Cultive les vivres qui nourrissent tes colons.', size: 2, max: 25, res: 'cuivre', base: 120, t: 10,
     hp: l => 250 + 100 * l, top: '#6f9e52', side: '#4a6e36', h: 10, prod: 'vivres', rate: l => 1000 * l, store: l => 1500 * l, workers: true },
-  cantine: { name: 'Cantine', desc: "Tes villageois y prennent leurs repas. Place des cuisiniers aux fourneaux : chaque cuisinier prépare les repas de plusieurs colons. Un colon nourri à la cantine consomme 30 % de vivres en moins et garde le moral.", size: 2, max: 25, res: 'cuivre', base: 180, t: 15,
+  cantine: { name: 'Cantine', desc: "Les villageois ne mangent qu'à la cantine : c'est là que les vivres sont consommés. Chaque cuisinier aux fourneaux prépare les repas de plusieurs colons. Un colon sans repas perd le moral.", size: 2, max: 25, res: 'cuivre', base: 180, t: 15,
     hp: l => 300 + 110 * l, top: '#c8784a', side: '#8a4e2e', h: 12, workers: true, seats: l => 8 + 4 * l, perCook: l => 3 + l },
   coffre: { name: 'Coffre-fort', desc: 'Stocke ton cuivre.', size: 2, max: 25, res: 'ether', base: 300, t: 20,
     hp: l => 400 + 200 * l, top: '#9c6b3a', side: '#694626', h: 12, capRes: 'cuivre', cap: l => 1500 * l * l },
