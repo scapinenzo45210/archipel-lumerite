@@ -48,7 +48,7 @@ function newGame() {
     pop: { n: 6, sick: 0, morale: 80, auto: true, acc: { arrive: 0, leave: 0, sick: 0, heal: 0 } },
     field: { on: true, over: false, auto: true },
     storm: { on: false, next: now() + SURV.stormEvery[0] * 60000, end: 0, warned: false },
-    heroes: { pip: { lvl: 1, xp: 0, stars: 1, shards: 0 } }, squads: [['pip'], [], [], []], sqActive: 0, pity: 0,
+    heroes: { pip: { lvl: 1, xp: 0, stars: 1, shards: 0 } }, squads: [['pip'], [], [], [], []], sqActive: 0, ship: { lvl: 1 }, pity: 0,
     research: {}, rsch: null, world: null,
     quests: { main: 0, day: '', prog: {}, claimed: [] },
     stats: { collect: 0, trained: 0, recruits: 0, research: 0, gathered: 0, gathers: 0, beasts: 0, raids: 0, raidWins: 0, storms: 0 },
@@ -59,8 +59,9 @@ function newGame() {
   addB('mine', 6 + o, 10 + o, 1).w = 2; addB('extracteur', 15 + o, 10 + o, 1).w = 2; addB('serre', 10 + o, 6 + o, 1).w = 2;
   addB('coffre', 13 + o, 6 + o, 1); addB('reservoir', 10 + o, 15 + o, 1); addB('grenier', 13 + o, 15 + o, 1);
   addB('atelier', 5 + o, 5 + o, 1); addB('quai', 15 + o, 15 + o, 1); addB('canon', 16 + o, 6 + o, 1); addB('hangar', 5 + o, 15 + o, 1);
+  for (const k in TROOPS) if (S.army[k] == null) S.army[k] = 0;
+  S.conv = [];
   addB('phare', 6 + o, 13 + o, 1); addB('cabane', 7 + o, 18 + o, 1); addB('cabane', 10 + o, 18 + o, 1);
-  addB('caserne', 13 + o, 18 + o, 1);
   S.gv = 32;
   linkSquad();
 }
@@ -73,14 +74,17 @@ function load() {
 /* ---------------- Escouades ----------------
    4 escouades de 3 héros ; chaque Caserne d'escouade construite en ouvre une.
    S.squad désigne toujours l'escouade active (raids, expédition, talents). */
-function linkSquad() { S.sqActive = clamp(S.sqActive || 0, 0, 3); S.squad = S.squads[S.sqActive]; }
+function linkSquad() { S.sqActive = clamp(S.sqActive || 0, 0, 4); S.squad = S.squads[S.sqActive]; }
 function migrateSquads() {
   if (!S.squads) { S.squads = [(S.squad || []).slice(0, 3), [], [], []]; S.sqActive = 0; }
-  if (!S.b.some(b => b.type === 'caserne')) { const p = findSpot('caserne'); if (p) addB('caserne', p.x, p.y, 1); }
+  while (S.squads.length < 5) S.squads.push([]);
+  for (const k in TROOPS) if (S.army[k] == null) S.army[k] = 0;
+  if (!S.conv) S.conv = [];
+  if (!S.ship) S.ship = { lvl: 1 };
   linkSquad();
 }
 const casernes = () => S.b.filter(b => b.type === 'caserne').sort((a, b) => a.id - b.id);
-const squadsOpen = () => Math.min(4, casernes().filter(b => b.lvl >= 1).length);
+const squadsOpen = () => Math.min(S.pack5 ? 5 : 4, casernes().filter(b => b.lvl >= 1).length);
 const squadOf = id => S.squads.findIndex(sq => sq.includes(id));
 // bonus de la caserne : +3 % PV et dégâts par niveau pour les héros de son escouade
 const squadBonus = id => { const i = squadOf(id), c = casernes()[i]; return i >= 0 && c && c.lvl >= 1 && i < squadsOpen() ? 1 + 0.03 * c.lvl : 1; };
@@ -94,7 +98,9 @@ const coreLvl = () => (S.b.find(b => b.type === 'coeur') || { lvl: 1 }).lvl;
 const countOf = type => S.b.filter(b => b.type === type).length;
 const countBuilt = type => S.b.filter(b => b.type === type && b.lvl >= 1).length;
 const levelOf = type => Math.max(0, ...S.b.filter(b => b.type === type).map(b => b.lvl));
-const limitOf = type => LIMITS[type][coreLvl() - 1];
+const limitOf = type => LIMITS[type][Math.min(CORE_MAX, coreLvl()) - 1] + (type === 'caserne' && S.pack5 ? 1 : 0);
+// palier visuel (1 à 6) : l'apparence évolue aux niveaux 3, 5, 9, 14 et 20
+const tierOf = L => L <= 2 ? 1 : L <= 4 ? 2 : L <= 8 ? 3 : L <= 13 ? 4 : L <= 19 ? 5 : 6;
 const rb = id => (S.research[id] || 0) * RESEARCH[id].per;
 function heroBonus(k, ids = S.squad) {
   let v = 0;
@@ -104,13 +110,13 @@ function heroBonus(k, ids = S.squad) {
 function costOf(type, lvl) {
   const d = BUILD[type];
   if (type === 'hangar') return 250 * Math.pow(2, countOf('hangar') - 1);
-  return d.costs ? d.costs[lvl - 1] : r10(d.base * Math.pow(2.7, lvl - 1));
+  return d.costs ? d.costs[lvl - 1] : r10(d.base * Math.pow(lvl, 2.1));
 }
 function timeOf(type, lvl) {
   const d = BUILD[type];
   if (d.instant || d.t === 0) return 0;
-  const base = d.times ? d.times[lvl - 1] : d.t * Math.pow(2.6, lvl - 1);
-  return Math.max(1, Math.round(base / (1 + rb('build_speed'))));
+  const base = d.times ? d.times[lvl - 1] : d.t * lvl * lvl;
+  return Math.max(1, Math.round(base / (1 + rb('build_speed') + (typeof vipLvl === 'function' && S.vip ? VIP_BONUS(vipLvl()).build : 0))));
 }
 function capOf(res) {
   if (res === 'perles') return Infinity;
@@ -120,9 +126,10 @@ function capOf(res) {
 }
 function gain(res, amt) { const before = S.res[res]; S.res[res] = Math.min(Math.max(capOf(res), before), before + amt); return S.res[res] - before; }
 const buildersTotal = () => S.b.filter(b => b.type === 'hangar' && b.lvl >= 1).length;
-const buildersBusy = () => S.b.filter(b => b.upg).length;
+const buildersBusy = () => S.b.filter(b => b.upg).length + (S.waste ? S.waste.filter(w => w.clean).length : 0);
 const FREE_FINISH = 120; // s : en dessous, on termine gratuitement
-const gemCost = sec => sec <= FREE_FINISH ? 0 : Math.ceil(sec / 30);
+const freeFinish = () => FREE_FINISH + (typeof vipLvl === 'function' && S.vip ? VIP_BONUS(vipLvl()).free : 0);
+const gemCost = sec => sec <= freeFinish() ? 0 : Math.ceil(sec / 30);
 const finishLabel = sec => gemCost(sec) === 0 ? 'Terminer gratuitement' : `Terminer maintenant ${resIco('perles')} ${gemCost(sec)}`;
 const armyCap = () => S.b.filter(b => b.type === 'quai' && b.lvl >= 1).reduce((a, b) => a + BUILD.quai.army(b.lvl), 0);
 const spaceOf = troops => Object.keys(troops).reduce((a, k) => a + (troops[k] || 0) * TROOPS[k].space, 0);
@@ -131,6 +138,11 @@ const armyUsed = () => spaceOf(S.army) + spaceOf(marchingTroops());
 const queueUsed = () => S.queue.reduce((a, k) => a + TROOPS[k].space, 0);
 const atelierLvl = () => levelOf('atelier');
 const trainTime = k => TROOPS[k].time / (1 + rb('formation'));
+// une troupe est-elle débloquée ? (niveau d'Atelier, et la recherche pour le rang 8)
+const troopUnlocked = k => { const t = TROOPS[k]; return atelierLvl() >= t.atelier && (t.tier < 8 || (S.research.elite || 0) >= 1); };
+// conversion : 40 % du temps et 60 % de la différence de coût
+const convTime = (from, to) => Math.max(2, trainTime(to) * 0.4);
+const convCost = (from, to) => Math.max(5, Math.round((TROOPS[to].cost - TROOPS[from].cost) * 0.6));
 
 /* Survie */
 const housing = () => S.b.filter(b => b.type === 'cabane' && b.lvl >= 1).reduce((a, b) => a + BUILD.cabane.housing(b.lvl), 0);
@@ -148,7 +160,7 @@ const healRate = () => { const l = levelOf('infirmerie'); return (l ? BUILD.infi
 function prodRate(b) {
   const d = BUILD[b.type];
   if (!d.prod || b.lvl < 1 || b.upg) return 0;
-  return d.rate(b.lvl) * (b.w || 0) / slots(b) * moraleMult() * (1 + rb('prod_' + d.prod));
+  return d.rate(b.lvl) * (b.w || 0) / slots(b) * moraleMult() * (1 + rb('prod_' + d.prod) + (typeof vipLvl === 'function' && S.vip ? VIP_BONUS(vipLvl()).prod : 0));
 }
 const totalProd = res => producers().filter(b => BUILD[b.type].prod === res).reduce((a, b) => a + prodRate(b), 0);
 function moraleTarget() {
@@ -224,9 +236,12 @@ function trainTick(ts) {
   }
 }
 function tick(dt, ts, live) {
+  // conversions en cours
+  if (S.conv && S.conv.length) for (const c of S.conv.slice()) if (ts >= c.end) { S.army[c.to] = (S.army[c.to] || 0) + c.n; S.conv.splice(S.conv.indexOf(c), 1); if (live) toast(`${c.n} × ${TROOPS[c.to].name} prêts !`, 3000, () => openArmy()); }
   for (const b of S.b) {
     if (b.upg && ts >= b.upg.end) {
       b.lvl = b.upg.to; b.upg = null;
+      if (typeof evtAdd === 'function') evtAdd('build', (b.lvl * b.lvl - (b.lvl - 1) * (b.lvl - 1)) * 15 + (b.type === 'coeur' ? 100 : 0));
       if (live) { sfx('done'); toast(`${BUILD[b.type].name} niv. ${b.lvl} terminé !`, 3000, () => { if (scene !== 'home') setScene('home'); focusB(b); openBuilding(b); }); addFx({ type: 'spark', x: b.x + BUILD[b.type].size / 2, y: b.y + BUILD[b.type].size / 2 }); }
     }
   }
@@ -294,6 +309,7 @@ function resize() {
 }
 function fitCam() {
   if (scene === 'world') return fitWorldCam();
+  if (scene === 'ext') return fitExtCam();
   const B = islandBounds(scene === 'battle' && Bt ? Bt.b : null), n = B.hi - B.lo;
   const iw = n * TW, ih = n * TH;
   let z = Math.min(W / iw * 1.1, H / (ih + 240));
@@ -571,7 +587,7 @@ function islandBounds(list) {
     const m = Math.max(GRID / 2 - lo, hi - GRID / 2) + 2;
     return { lo: Math.max(0, Math.floor(GRID / 2 - m)), hi: Math.min(GRID, Math.ceil(GRID / 2 + m)) };
   }
-  const h = Math.min(GRID / 2, 9 + 2 * (coreLvl() - 1));
+  const h = Math.min(GRID / 2, 9 + Math.floor((coreLvl() - 1) / 2)); // pleine taille au Cœur niv. 15
   return { lo: GRID / 2 - h, hi: GRID / 2 + h };
 }
 function canPlace(type, x, y, ignoreId) {
@@ -704,6 +720,7 @@ $('#toast').addEventListener('click', () => { const go = toastGo; if (!go) retur
 const BOTTOM = {
   home: [['shop', 'Construire'], ['army', 'Armée'], ['heroes', 'Héros'], ['quests', 'Quêtes'], ['world', 'Carte']],
   world: [['home', 'Mon île'], ['marches', 'Marches'], ['army', 'Armée'], ['heroes', 'Héros']],
+  ext: [['home', 'Mon île'], ['heroes', 'Héros']],
 };
 function setBottom() {
   const list = BOTTOM[scene] || [];
@@ -722,6 +739,7 @@ function setScene(name) {
   $('#hud-bottom').classList.toggle('hidden', battle);
   $('#hud-left').classList.toggle('hidden', name !== 'home');
   $('#hud-world').classList.toggle('hidden', name !== 'world');
+  $('#hud-ext').classList.toggle('hidden', name !== 'ext');
   $('#hud-top').classList.toggle('hidden', battle);
   setBottom();
   fitCam();
@@ -755,6 +773,7 @@ function updateHud() {
     else $('#c-quest').textContent = 'Toutes les quêtes principales sont terminées !';
   }
   if (scene === 'world') updateWorldHud();
+  if (scene === 'ext' && typeof updateExtHud === 'function') updateExtHud();
   if (scene === 'battle') updateBattleHud();
   const qb = document.querySelector('#hud-bottom [data-b="quests"] .badge');
   if (qb) { const n = questsReady(); qb.classList.toggle('hidden', !n); qb.textContent = n; }
@@ -812,6 +831,7 @@ cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clie
 function tap(sx, sy) {
   if (scene === 'battle') return deploy(sx, sy);
   if (scene === 'world') return tapWorld(sx, sy);
+  if (scene === 'ext') return tapExt(sx, sy);
   if (placing) {
     const g = screenToGrid(sx, sy), s = BUILD[placing.type].size;
     const B = islandBounds();
@@ -819,8 +839,9 @@ function tap(sx, sy) {
     placing.y = clamp(Math.floor(g.y - s / 2 + 0.5), B.lo, B.hi - s);
     return;
   }
+  if (typeof tapGift === 'function' && tapGift(sx, sy)) return;
   const b = buildingAt(S.b, sx, sy);
-  if (!b) { closeModal(); return; }
+  if (!b) { const gg = screenToGrid(sx, sy), w = typeof wasteAt === 'function' && wasteAt(gg.x, gg.y); if (w) return openWaste(w); closeModal(); return; }
   const d = BUILD[b.type];
   if (d.prod && b.lvl >= 1 && b.store >= Math.max(10, d.store(b.lvl) * 0.03) && collect(b)) return;
   openBuilding(b);
@@ -924,6 +945,10 @@ function renderIsland3D(dt, t, battle, list) {
     for (const u of Bt.units) if (u.hp > 0) drawUnitHud(u);
     for (const p of Bt.proj) drawProj(p);
   }
+  if (!battle && typeof drawGifts === 'function') {
+    drawGifts(t);
+    for (const w of S.waste || []) { const s = WASTE.kinds[w.kind].size, c = iso(w.x + s / 2, w.y + s / 2); if (w.clean) { bar(c[0], c[1] - 46, 46, (now() - w.clean.start) / (w.clean.end - w.clean.start), '#7ef0a0'); pill('🧹 ' + fmtT((w.clean.end - now()) / 1000), c[0], c[1] - 58); } }
+  }
   drawFx(dt);
   ctx.restore();
   if (!battle) {
@@ -948,6 +973,7 @@ function loop(ts) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (scene === 'world') renderWorld(dt, t);
+  else if (scene === 'ext') renderExtScene(dt, t);
   else { drawClouds(dt); renderIsland(dt, t); }
   updateTuto();
   if ((saveT += dt) > 3) { saveT = 0; save(); }

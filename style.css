@@ -365,3 +365,30 @@ body:not(.hud-open) #c-quest { max-width: min(300px, 62vw); white-space: nowrap;
 .ext-ico { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb07a, #c0502a 50%, #4a1a14 85%); box-shadow: 0 0 8px rgba(255,120,60,.8); position: relative; }
 .ext-ico::after { content: "☢"; position: absolute; inset: 0; display: grid; place-items: center; color: #eaffd0; font-size: 15px; }
 .ship-cd { color: #7affa8; }
+
+.ico.it-code { border-radius: 4px; background: linear-gradient(135deg, #2a3a5a, #0e1a2e); box-shadow: inset 0 0 0 2px #4fd8e8, 0 0 6px rgba(79,216,232,.6); position: relative; }
+.ico.it-code::after { content: "01"; position: absolute; inset: 0; display: grid; place-items: center; font: bold 7px monospace; color: #7affe8; }
+
+#hud-ext { position: fixed; top: 8px; left: 8px; display: flex; flex-direction: column; gap: 5px; max-width: min(300px, 70vw); z-index: 2; }
+.pull.weak { opacity: .45; filter: grayscale(.6); cursor: not-allowed; }
+@media (max-width: 600px) { #hud-ext { top: 50px; left: 6px; } }
+
+/* ---------- Menu Construire : aperçus 3D ---------- */
+.card .sw3d { height: 110px; position: relative; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(255,214,120,.2); }
+.card .sw3d img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); }
+.card.new { border: 2px solid #ffd34d; box-shadow: 0 0 16px rgba(255,211,77,.5); animation: evPulse 1s ease-in-out infinite alternate; }
+.newtag { position: absolute; top: 6px; left: 6px; background: #ffd34d; color: #3a2a10; font-style: normal; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 8px; }
+
+.card .sw.tier { display: grid; place-items: center; height: 54px; }
+.card .sw.tier .rank { color: #fff8d0; text-shadow: 0 0 6px #000, 0 1px 2px #000; letter-spacing: 1px; font-size: 13px; }
+
+/* ---------- VIP et événements ---------- */
+.res.vip { min-width: 0; padding: 4px 12px; font: 800 14px Fredoka, sans-serif; color: #3a2408; cursor: pointer; background: linear-gradient(180deg, #ffe7a0, #e8b040 55%, #b8801a); border: 1px solid #fff3c0; text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.vip-head { display: flex; gap: 14px; align-items: center; }
+.vip-badge { flex: none; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font: 800 20px Fredoka, sans-serif; color: #3a2408; background: radial-gradient(circle at 35% 30%, #fff6c8, #e8b040 55%, #8a5a10); box-shadow: 0 0 18px rgba(255,200,80,.6); }
+.vip-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.vip-list div { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,214,120,.2); font-size: 11px; }
+.vip-list .on { border: 2px solid #ffd34d; } .vip-list .done { opacity: .55; }
+.expe-banner.evt { background: radial-gradient(ellipse at 50% 120%, rgba(255,200,80,.35), transparent 60%), linear-gradient(180deg, #5a3a7a, #241a48); }
+.evt-ico { display: grid; place-items: center; font-size: 22px; border-radius: 50%; background: radial-gradient(circle, #ffe7a0, #c87a1a); }
+@media (max-width: 600px) { .res.vip { padding: 3px 6px; font-size: 11px; flex: 0 0 auto; } }

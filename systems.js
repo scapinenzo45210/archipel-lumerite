@@ -32,9 +32,9 @@ function openBuilding(b) {
     if (b.type === 'quai') st += statBox("Capacité d'armée", d.army(l), nx(l2 => d.army(l2)));
     if (b.type === 'caserne') st += statBox("Bonus de l'escouade", `+${3 * l} % PV et dégâts`, nx(l2 => `+${3 * l2} %`));
     if (b.type === 'atelier') {
-      const un = Object.values(TROOPS).filter(t => t.atelier <= l).map(t => t.name).join(', ');
-      const nt = Object.values(TROOPS).find(t => t.atelier === nl);
-      st += statBox('Unités', un, nt && !b.upg ? '+ ' + nt.name : null);
+      const un = Object.values(TROOPS).filter(t => t.atelier <= l && t.tier < 8).reduce((m, t) => ((m[t.base] = !m[t.base] || m[t.base].tier < t.tier ? t : m[t.base]), m), {}), unTxt = Object.values(un).map(t => t.name).join(', ');
+      const nt = Object.values(TROOPS).find(t => t.atelier === nl && t.tier < 8);
+      st += statBox('Meilleures unités', unTxt, nt && !b.upg ? '+ ' + nt.name : null);
     }
     let h = `<h2>${d.name} <small class="dim">niv. ${b.lvl}</small></h2><p class="desc">${d.desc}</p><div class="stats">${st}</div>`;
     if (d.workers && b.lvl >= 1) {
@@ -89,11 +89,12 @@ function openBuilding(b) {
     sqDel: id => { const i = casernes().indexOf(b); S.squads[i] = S.squads[i].filter(x => x !== id); linkSquad(); save(); },
     sqAct: () => setActiveSquad(casernes().indexOf(b)),
     ...forgeActs(b),
+    ...shipActs(),
   });
 }
 // escouade d'une caserne : 3 emplacements, héros disponibles, escouade active
 function squadPanel(i, b) {
-  if (i < 0 || i > 3) return '<p class="desc">Cette caserne est en surplus : il y a déjà 4 escouades.</p>';
+  if (i < 0 || i >= squadsOpen() && b.lvl >= 1) return '<p class="desc">Cette caserne est en surplus : toutes les escouades disponibles sont déjà ouvertes.</p>';
   if (b.lvl < 1) return `<p class="desc">Escouade n°${i + 1} : disponible une fois la caserne construite.</p>`;
   const sq = S.squads[i], act = S.sqActive === i;
   let h = `<h3>Escouade n°${i + 1} ${act ? '<span class="ok">· active</span>' : ''}</h3><div class="squad-slots">`;
@@ -122,13 +123,14 @@ function openShop() {
     const cl = coreLvl();
     let h = `<h2>Construire</h2><p class="desc">Bâtisseurs libres : ${buildersTotal() - buildersBusy()} / ${buildersTotal()}</p><div class="cards">`;
     for (const type of SHOP_ORDER) {
-      const d = BUILD[type], n = countOf(type), lim = LIMITS[type][cl - 1];
+      const d = BUILD[type], n = countOf(type), lim = limitOf(type);
       const nextLvl = LIMITS[type].findIndex(v => v > lim);
       const cost = costOf(type, 1), tm = timeOf(type, 1), full = n >= lim;
-      h += `<div class="card"><div class="sw" style="background:linear-gradient(135deg,${d.top},${d.side})"></div>
+      const th = GL.ok && GL.buildThumb ? GL.buildThumb(type) : null;
+      h += `<div class="card ${type === 'caserne' && !countOf('caserne') ? 'new' : ''}"><div class="sw sw3d" style="background:radial-gradient(circle at 50% 60%, ${d.top}55, #1a1230 75%)">${th ? `<img src="${th}" alt="">` : ''}${type === 'caserne' && !countOf('caserne') ? '<em class="newtag">À construire !</em>' : ''}</div>
         <span class="t">${d.name}</span><span class="dim">${d.desc}</span><span>${n} / ${lim}</span>
         <span>${resIco(d.res)} ${fmt(cost)} · ${tm ? fmtT(tm) : 'instantané'}</span>
-        ${full ? `<span class="lock">${nextLvl >= 0 ? 'Plus au Cœur niv. ' + (nextLvl + 1) : 'Maximum atteint'}</span>` : ''}
+        ${full ? `<span class="lock">${lim === 0 ? '🔒 Se débloque au Cœur niv. ' + (nextLvl + 1) : nextLvl >= 0 ? `Limite atteinte (${n}/${lim}) · un de plus au Cœur niv. ${nextLvl + 1}` : 'Maximum atteint'}</span>` : S.res[d.res] < cost ? `<span class="lock">Pas assez de ${RES[d.res].name.toLowerCase()}</span>` : ''}
         <button class="btn go" data-act="buy:${type}" ${full || S.res[d.res] < cost ? 'disabled' : ''}>Placer</button></div>`;
     }
     return h + '</div>';
@@ -242,22 +244,37 @@ function openArmy() {
       h += '</div>';
     }
     const atk = rb('atk') + heroBonus('atk'), hp = rb('hp') + heroBonus('hp');
-    h += `<h3>Former</h3><p class="desc">Bonus actifs (recherche + escouade) : dégâts +${Math.round(atk * 100)} %, PV +${Math.round(hp * 100)} %</p><div class="cards">`;
-    for (const k in TROOPS) {
-      const t = TROOPS[k], locked = t.atelier > al;
-      const noRoom = used + q + t.space > cap, poor = S.res.ether < t.cost;
-      h += `<div class="card"><div class="sw" style="background:radial-gradient(circle at 50% 60%,${t.color},#2d2357 70%)"></div>
-        <span class="t">${t.name}</span><span class="dim">${t.desc}</span>
-        <span>PV ${t.hp} · Dégâts ${t.dmg} · ${t.air ? 'Aérien' : 'Sol'}</span>
-        <span>Place ${t.space} · ${fmtT(trainTime(k))}</span>
-        ${locked ? `<span class="lock">Atelier niv. ${t.atelier} requis</span>` : ''}
-        <div class="duo"><button class="btn go" data-act="train:${k}" ${locked || noRoom || poor ? 'disabled' : ''}>×1 ${resIco('ether')} ${t.cost}</button>
-        <button class="btn go" data-act="train5:${k}" ${locked || used + q + t.space * 5 > cap || S.res.ether < t.cost * 5 ? 'disabled' : ''}>×5</button></div></div>`;
+    if (S.conv && S.conv.length) h += '<h3>Conversions en cours</h3><div class="queue">' + S.conv.map(c => `<span class="q static">${c.n} × ${TROOPS[c.from].name} → ${TROOPS[c.to].name} — ${fmtT((c.end - now()) / 1000)}</span>`).join('') + '</div>';
+    h += `<h3>Former</h3><p class="desc">Bonus actifs (recherche + escouade) : dégâts +${Math.round(atk * 100)} %, PV +${Math.round(hp * 100)} %. Chaque classe a 8 rangs : les rangs 1 à 7 se débloquent avec l'Atelier de guerre, le rang 8 avec la recherche « Doctrine d'Éclat ».</p>`;
+    for (const base of [...Object.keys(TROOP_CLASSES), 'brulot']) {
+      const ids = Object.keys(TROOPS).filter(k => TROOPS[k].base === base).sort((x, z) => TROOPS[x].tier - TROOPS[z].tier);
+      const open = ids.filter(troopUnlocked), best = open[open.length - 1], next = ids.find(k => !troopUnlocked(k));
+      h += `<h3>${base === 'brulot' ? 'Aérien' : TROOP_CLASSES[base].cls} <small class="dim">${base === 'brulot' ? '' : `rang ${best ? TROOPS[best].tier : 0} / 8`}</small></h3><div class="cards">`;
+      for (const k of [...open.slice(-2), ...(next ? [next] : [])]) {
+        const t = TROOPS[k], locked = !troopUnlocked(k), noRoom = used + q + t.space > cap, poor = S.res.ether < t.cost;
+        const olds = ids.filter(o => TROOPS[o].tier < t.tier && S.army[o] > 0);
+        h += `<div class="card"><div class="sw tier" style="background:radial-gradient(circle at 50% 60%,${t.color},#2d2357 70%)"><b class="rank">${'★'.repeat(Math.min(t.tier, 8))}</b></div>
+          <span class="t">${t.name}</span><span class="dim">${base === 'brulot' ? t.desc : TROOP_CLASSES[base].cls + ' · rang ' + t.tier}</span>
+          <span>PV ${fmt(t.hp)} · Dégâts ${fmt(t.dmg)} · ${t.air ? 'Aérien' : 'Sol'}</span><span>Place ${t.space} · ${fmtT(trainTime(k))}</span>
+          ${locked ? `<span class="lock">🔒 ${t.tier === 8 ? "Recherche « Doctrine d'Éclat » (Académie)" : `Atelier de guerre niv. ${t.atelier}`}</span>` : ''}
+          <div class="duo"><button class="btn go" data-act="train:${k}" ${locked || noRoom || poor ? 'disabled' : ''}>×1 ${resIco('ether')} ${fmt(t.cost)}</button>
+          <button class="btn go" data-act="train5:${k}" ${locked || used + q + t.space * 5 > cap || S.res.ether < t.cost * 5 ? 'disabled' : ''}>×5</button></div>
+          ${!locked && olds.length ? olds.map(o => `<button class="btn gem sm" data-act="conv:${o}>${k}">Convertir ${S.army[o]} × ${TROOPS[o].name}<br><small>${resIco('ether')} ${fmt(convCost(o, k) * S.army[o])} · ${fmtT(convTime(o, k))}</small></button>`).join('') : ''}</div>`;
+      }
+      h += '</div>';
     }
-    return h + '</div>';
+    return h;
   }, {
     train: k => trainTroop(k, 1),
     train5: k => trainTroop(k, 5),
+    conv: s => {
+      const [from, to] = s.split('>'), n = S.army[from] || 0, c = convCost(from, to) * n;
+      if (!n || !troopUnlocked(to)) return;
+      if (S.res.ether < c) return toast('Pas assez de Lumérite pour la conversion');
+      S.res.ether -= c; S.army[from] = 0;
+      S.conv.push({ from, to, n, end: now() + convTime(from, to) * 1000 }); sfx('build'); evtAdd('train', 2 * n);
+      toast(`Conversion lancée : ${n} × ${TROOPS[to].name}`); save();
+    },
     cancel: i => {
       i = +i; const k = S.queue[i]; if (!k) return;
       S.queue.splice(i, 1); gain('ether', TROOPS[k].cost);
@@ -283,7 +300,7 @@ const heroCap = () => 10 * Math.max(1, levelOf('phare'));
 const xpNeed = l => 50 * l;
 const starNeed = s => 10 * s;
 function heroAvatar(id, size = 54) {
-  const H = HEROES[id], img = GL.ok && GL.heroPortrait ? GL.heroPortrait(id) : null;
+  const H = HEROES[id], img = typeof heroPortraitURL === 'function' ? heroPortraitURL(id) : null;
   return `<div class="avatar" style="width:${size}px;height:${size}px;background:radial-gradient(circle at 50% 35%,${H.color},#1d1538 75%);border-color:${RARITY[H.r].color}">${img ? `<img src="${img}" alt="">` : `<span>${H.name[0]}</span>`}</div>`;
 }
 const starsTxt = n => '★'.repeat(n) + '<span class="dim">' + '★'.repeat(5 - n) + '</span>';
@@ -307,10 +324,10 @@ function openHeroes(tab) {
       if (lastPulls.length) h += `<h3>Résultat</h3><div class="pulls">${lastPulls.map(p => `<div class="pull" style="border-color:${RARITY[HEROES[p.id].r].color}">${heroAvatar(p.id, 46)}<b>${HEROES[p.id].name}</b><small>${p.isNew ? '<span class="ok">Nouveau !</span>' : '+' + p.shards + ' fragments'}</small></div>`).join('')}</div>`;
       return h;
     }
-    h += `<p class="desc">Escouades ouvertes : ${squadsOpen()}/4 (une par Caserne d'escouade) · active : n°${S.sqActive + 1}. Niveau max : ${heroCap()} (Phare niv. ${levelOf('phare')}). Manuels : ${itemIco('manuel')} ${S.items.manuel || 0}</p>`;
-    h += `<div class="squad-bar">${[0, 1, 2, 3].map(i => i < squadsOpen()
+    h += `<p class="desc">Escouades ouvertes : ${squadsOpen()}/${S.pack5 ? 5 : 4} (une par Caserne d'escouade) · active : n°${S.sqActive + 1}. Niveau max : ${heroCap()} (Phare niv. ${levelOf('phare')}). Manuels : ${itemIco('manuel')} ${S.items.manuel || 0}</p>`;
+    h += `<div class="squad-bar">${[0, 1, 2, 3, 4].map(i => i < squadsOpen()
       ? `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`
-      : `<div class="sqb lock"><b>Escouade ${i + 1}</b><span>🔒 Caserne n°${i + 1} (Cœur niv. ${[1, 3, 5, 6][i]})</span></div>`).join('')}</div><div class="cards heroes">`;
+      : `<div class="sqb lock"><b>Escouade ${i + 1}</b><span>🔒 ${i === 4 ? 'Pack Escouade (bientôt)' : `Caserne n°${i + 1} (Cœur niv. ${[1, 4, 9, 16][i]})`}</span></div>`).join('')}</div><div class="cards heroes">`;
     const ids = Object.keys(HEROES).sort((a, b) => (S.heroes[b] ? 1 : 0) - (S.heroes[a] ? 1 : 0) || 'LERC'.indexOf(HEROES[a].r) - 'LERC'.indexOf(HEROES[b].r));
     for (const id of ids) {
       const H = HEROES[id], o = S.heroes[id];
@@ -327,7 +344,7 @@ function openHeroes(tab) {
     star: () => {
       const o = S.heroes[heroSel]; const need = starNeed(o.stars);
       if (o.stars >= 5 || o.shards < need) return;
-      o.shards -= need; o.stars++; toast(`${HEROES[heroSel].name} passe à ${o.stars} étoiles !`); save();
+      o.shards -= need; o.stars++; evtAdd('heroes', 80); toast(`${HEROES[heroSel].name} passe à ${o.stars} étoiles !`); save();
     },
     squad: () => {
       const i = squadOf(heroSel);
@@ -363,7 +380,7 @@ function useManuals(id, n) {
   let used = 0;
   while (used < n && S.items.manuel > 0 && o.lvl < cap) {
     S.items.manuel--; used++; o.xp += 100;
-    while (o.xp >= xpNeed(o.lvl) && o.lvl < cap) { o.xp -= xpNeed(o.lvl); o.lvl++; }
+    while (o.xp >= xpNeed(o.lvl) && o.lvl < cap) { o.xp -= xpNeed(o.lvl); o.lvl++; evtAdd('heroes', 10); }
   }
   if (o.lvl >= cap) o.xp = 0;
   if (used) toast(`${HEROES[id].name} : niveau ${o.lvl}`);
@@ -481,6 +498,6 @@ function openQuests() {
       const [v, n] = q.check(); if (v < n) return;
       giveRew(q.rew); S.quests.main++; toast('Quête accomplie !', 2500, () => openQuests()); save();
     },
-    chest: i => { i = +i; if (S.quests.claimed.includes(i)) return; giveRew(DAILY_CHESTS[i].rew); S.quests.claimed.push(i); toast('Coffre ouvert !'); save(); },
+    chest: i => { i = +i; if (S.quests.claimed.includes(i)) return; giveRew(DAILY_CHESTS[i].rew); addVip(15); S.quests.claimed.push(i); toast('Coffre ouvert !'); save(); },
   });
 }

@@ -71,7 +71,7 @@ function startRaid(node) {
   renderTroopBar();
 }
 function renderTroopBar() {
-  let h = Object.keys(TROOPS).filter(k => S.army[k] > 0 || TROOPS[k].atelier <= Math.max(1, atelierLvl())).map(k =>
+  let h = Object.keys(TROOPS).filter(k => S.army[k] > 0).map(k =>
     `<button class="troop ${Bt.sel === k ? 'sel' : ''} ${S.army[k] ? '' : 'empty'}" data-k="${k}"><span class="n">×${S.army[k]}</span><span class="dot" style="background:${TROOPS[k].color}"></span>${TROOPS[k].name}</button>`).join('');
   h += Bt.heroes.map(id => `<button class="troop hero-t ${Bt.sel === 'hero:' + id ? 'sel' : ''}" data-k="hero:${id}" style="border-color:${RARITY[HEROES[id].r].color}">${heroAvatar(id, 30)}${HEROES[id].name.split(' ')[0]}</button>`).join('');
   $('#b-troops').innerHTML = h;
@@ -166,7 +166,7 @@ function battleStep(dt) {
       if (u.cool <= 0) {
         u.cool = u.cd;
         if (u.range > 1.5) Bt.proj.push({ x: u.x, y: u.y, h: 8, tgt: tg, dmg: u.dmg, sp: 9, kind: u.k === 'hero' ? 'hero' : 'harpon' });
-        else if (u.k === 'brulot') {
+        else if (TROOPS[u.k] && TROOPS[u.k].base === 'brulot') {
           for (const b of Bt.b) if (!b.dead && distRect(u.x, u.y, b) <= 1.2) damageBuilding(b, u.dmg);
           addFx({ type: 'boom', x: u.x, y: u.y, r: 1.2, h: 6 });
         } else damageBuilding(tg, u.dmg);
@@ -235,6 +235,7 @@ function endBattle() {
   if (st > 0) { stat('raidWins'); removeNode(Bt.node); }
   const xp = st * 2;
   if (xp) S.items.manuel = (S.items.manuel || 0) + xp;
+  const codes = st ? st + Math.floor(Bt.L / 2) : 0; if (codes) S.items.code = (S.items.code || 0) + codes; Bt.codes = codes;
   save();
   setTimeout(() => {
     openModal(() => `<h2 class="center">${st > 0 ? 'Victoire !' : Bt.started ? 'Défaite…' : 'Retraite'}</h2>

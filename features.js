@@ -12,7 +12,7 @@ const EXPE = {
   fastCost: 50, fastPerDay: 3,   // ravitaillement express : 2 h de butin pour 50 perles, 3 fois par jour
   req: st => Math.round(160 * Math.pow(1.2, st - 1)),           // puissance conseillée de l'étape
   rate: st => ({ cuivre: 120 + 45 * st, ether: 120 + 45 * st, vivres: 90 + 35 * st }), // butin par heure
-  first: st => (st % 5 === 0 ? { perles: 60, boussole: 1 } : st % 2 === 0 ? { perles: 20, manuel: 2 } : { manuel: 1, cuivre: 300 * st }),
+  first: st => (st % 5 === 0 ? { perles: 60, boussole: 1, code: 2 } : st % 2 === 0 ? { perles: 20, manuel: 2, code: 1 } : { manuel: 1, cuivre: 300 * st, code: 1 }),
 };
 const EXPE_FOES = [
   { name: 'Pillards des nuées', col: '#c0392b' }, { name: 'Automates rouillés', col: '#8a8a9a' },
@@ -71,7 +71,7 @@ function openExpedition() {
       }
       return h;
     }
-    if (squadsOpen() > 1) h += `<div class="squad-bar">${[0, 1, 2, 3].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>`;
+    if (squadsOpen() > 1) h += `<div class="squad-bar">${[0, 1, 2, 3, 4].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>`;
     h += `<div class="expe-vs"><div class="side"><b>Ta puissance</b><span class="pw big">⚔ ${fmt(pw)}</span><small class="dim">troupes à la maison + escouade de héros</small></div>
       <div class="vs">VS</div>
       <div class="side"><b style="color:${foe.col}">${foe.name}</b><span class="pw big">⚔ ${fmt(req)}</span><small class="dim">puissance conseillée</small></div></div>`;
@@ -132,7 +132,7 @@ function openLogin() {
   }, {
     loginClaim: () => {
       if (!loginReady()) return;
-      giveRew(LOGIN[S.login.n % 7]); sfx('done'); S.login.n++; S.login.last = today();
+      giveRew(LOGIN[S.login.n % 7]); sfx('done'); addVip(20); S.login.n++; S.login.last = today();
       if (S.login.n % 7 === 0) S.login.n = 0; // nouveau cycle après le 7e jour
       toast('Récompense du jour récupérée !'); save(); closeModal();
     },
@@ -158,7 +158,7 @@ function claimSupply() {
 
 /* ---------------- Fin du jeu : l'Archipel est sauvé ---------------- */
 function checkVictory() {
-  if (S.won || coreLvl() < 6 || !(S.stats.titans >= 1)) return;
+  if (S.won || coreLvl() < CORE_MAX || !(S.stats.titans >= 1)) return;
   S.won = true; save();
   if (typeof sfx === 'function') sfx('win');
   openModal(() => `<div class="victory"><div class="v-face">${NPC_SVG}</div>
@@ -173,12 +173,14 @@ function checkVictory() {
 function buildFeatHud() {
   const d = document.createElement('div'); d.id = 'hud-right';
   d.innerHTML = `
+    <button class="ev-btn" id="ev-evt"><i class="ev-ico evt-ico"></i><span id="ev-evt-t">Événement</span><em class="dot hidden"></em></button>
     <button class="ev-btn" id="ev-login"><i class="ev-ico cal-ico"></i><span>Calendrier</span><em class="dot hidden"></em></button>
     <button class="ev-btn" id="ev-supply"><i class="ev-ico box-ico"></i><span id="ev-supply-t">Colis</span><em class="dot hidden"></em></button>
     <button class="ev-btn" id="ev-expe"><i class="ev-ico expe-ico"></i><span id="ev-expe-t">Expédition</span><em class="dot hidden"></em></button>
     <button class="ev-btn" id="ev-ext"><i class="ev-ico ext-ico"></i><span>Extinction</span><em class="dot hidden"></em></button>`;
   document.body.appendChild(d);
   $('#ev-login').onclick = openLogin;
+  $('#ev-evt').onclick = () => openEvent();
   $('#ev-supply').onclick = claimSupply;
   $('#ev-expe').onclick = openExpedition;
   $('#ev-ext').onclick = () => openExtinction();
@@ -187,6 +189,8 @@ function updateFeatHud() {
   const el = $('#hud-right'); if (!el) return;
   el.classList.toggle('hidden', scene !== 'home');
   $('#ev-login .dot').classList.toggle('hidden', !loginReady());
+  if (typeof curEvt === 'function') { evtSync(); const E = curEvt(); $('#ev-evt .evt-ico').textContent = E.ico; $('#ev-evt-t').textContent = fmtT(((evtIndex() + 1) * EVT_PERIOD - now()) / 1000); $('#ev-evt .dot').classList.toggle('hidden', !E.goal.some((g2, i) => S.evt.pts >= g2 && !S.evt.claimed.includes(i))); }
+  const vb = $('#vip-btn'); if (vb && S.vip) vb.textContent = 'VIP ' + vipLvl();
   const sr = supplyReady();
   $('#ev-supply').classList.toggle('ready', sr);
   $('#ev-supply-t').textContent = sr ? 'Colis prêt !' : fmtT((S.supply.next - now()) / 1000);
@@ -194,7 +198,7 @@ function updateFeatHud() {
   const p = expePending();
   $('#ev-expe-t').textContent = `Étape ${S.expe.stage}`;
   $('#ev-expe .dot').classList.toggle('hidden', p.sec < EXPE.idleMax * 0.5);
-  if (S.ext) $('#ev-ext .dot').classList.toggle('hidden', !(S.ext.tries > 0));
+  if (S.ext) $('#ev-ext .dot').classList.toggle('hidden', !Object.keys(S.heroes).some(id => heroPower(id) >= extNeed(S.ext.stage)));
 }
 initFeatures();
 buildFeatHud();

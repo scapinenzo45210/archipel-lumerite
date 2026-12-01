@@ -57,7 +57,7 @@ function removeNode(node) {
   if (j >= 0) { S.world.nodes.splice(j, 1); spawnNode(node.type); }
 }
 const beastPower = l => Math.round(150 * Math.pow(l, 1.5));
-const maxMarches = () => 1 + (S.research.marche || 0);
+const maxMarches = () => 1 + (S.research.marche || 0) + (typeof vipLvl === 'function' && S.vip ? VIP_BONUS(vipLvl()).march : 0);
 const heroBusy = id => S.world.marches.some(m => m.hero === id);
 function troopPower(troops, hero) {
   let p = 0;
@@ -96,9 +96,10 @@ function resolveBeast(m, node) {
     const L = node.lvl;
     m.load = { cuivre: 250 * L, ether: 250 * L, vivres: 200 * L, manuel: L + randi(0, 2), perles: 5 * L };
     if (Math.random() < 0.15 + 0.03 * L) m.load.boussole = 1;
+    m.load.code = 1 + Math.floor(L / 4);
     stat('beasts');
     if (node.boss) {
-      m.load = { cuivre: 6000 * L / 10, ether: 6000 * L / 10, vivres: 5000 * L / 10, manuel: 15, perles: 300, boussole: 5 };
+      m.load = { cuivre: 6000 * L / 10, ether: 6000 * L / 10, vivres: 5000 * L / 10, manuel: 15, perles: 300, boussole: 5, code: 15 };
       stat('titans'); S.world.titanNext = now() + 6 * 3600 * 1000;
     }
     removeNode(node);
@@ -264,7 +265,7 @@ function openNode(n) {
         ${armyHome() ? '<div class="actions"><button class="btn warn" data-act="send">Attaquer</button></div>' : noTroopsHtml()}`;
     }
     return `<h2>${n.name} <small class="dim">niv. ${n.lvl}</small></h2><p class="desc">Une île rivale gorgée de ressources. Lance un raid : déploie tes troupes et ton escouade de héros pour la piller.</p>
-      ${squadsOpen() > 1 ? `<div class="squad-bar">${[0, 1, 2, 3].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>` : ''}
+      ${squadsOpen() > 1 ? `<div class="squad-bar">${[0, 1, 2, 3, 4].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>` : ''}
       <div class="stats">${statBox('Niveau du Cœur ennemi', n.lvl)}${statBox('Escouade ' + (S.sqActive + 1), S.squad.map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'aucune')}
       ${statBox('Troupes prêtes', Object.values(S.army).reduce((a, b) => a + b, 0))}</div>
       ${armyHome() || S.squad.some(id => !heroBusy(id)) ? '<div class="actions"><button class="btn warn" data-act="raid">Lancer un raid</button></div>' : noTroopsHtml()}`;

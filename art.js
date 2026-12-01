@@ -416,7 +416,7 @@ function walls(x, y, w, d, h, z, col, base = 6) { const pr = prism(x, y, w, d, h
 
 /* ---------------- Bâtiments ---------------- */
 function drawBuildingArt(b, t, alpha = 1) {
-  const d = BUILD[b.type], s = d.size, x = b.x, y = b.y, L = Math.max(1, b.lvl), on = lit();
+  const d = BUILD[b.type], s = d.size, x = b.x, y = b.y, L = tierOf(Math.max(1, b.lvl)), on = lit();
   ctx.globalAlpha = alpha;
   if (b.type === 'mur') {
     const col = ['#a8a0b0', '#b4a08a', '#8a9ab8', '#7a8a7a', '#6a6a8a', '#d0bc78'][L - 1];

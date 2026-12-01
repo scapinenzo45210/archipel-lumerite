@@ -158,7 +158,7 @@ const STEPS = [
   { sel: '#c-storm', txt: "Le compte à rebours avant la prochaine vague de radiations. Je te préviendrai 5 minutes avant." },
   { sel: '#c-pop', txt: "Tes colons : leur nombre, leur santé et leur moral. Touche ce cadre pour les affecter aux foreuses, aux puits et aux serres." },
   { b: 'mine', txt: "Les bâtiments de production. Quand une bulle apparaît au-dessus, touche-la pour récolter ! Et quand un chantier a moins de 2 minutes, tu peux le terminer gratuitement." },
-  { sel: '[data-b="shop"]', txt: "Construire : place de nouveaux bâtiments. Chaque chantier occupe un bâtisseur." },
+  { sel: '[data-b="shop"]', txt: "Construire : place de nouveaux bâtiments. Commence par ta Caserne d'escouade : c'est là que tu placeras tes héros pour qu'ils partent au combat !" },
   { sel: '[data-b="army"]', txt: "L'armée : forme des troupes pour chasser les Mutants et piller les îles rivales." },
   { sel: '[data-b="heroes"]', txt: "Les héros : recrute des aventuriers au Phare et fais-les progresser. Tu as déjà 3 Boussoles des vents pour commencer !" },
   { sel: '[data-b="world"]', txt: "La carte du ciel : gisements à récolter, Mutants irradiés à chasser et îles rivales à piller." },

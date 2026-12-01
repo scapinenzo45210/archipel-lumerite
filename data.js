@@ -13,6 +13,7 @@ const RES = {
 const ITEMS = {
   manuel: { name: 'Manuel de bord', desc: '+100 XP pour un héros' },
   boussole: { name: 'Boussole des vents', desc: '1 recrutement de héros' },
+  code: { name: 'Code numérique', desc: 'Gagné dans les combats ; sert à améliorer le Cuirassé céleste' },
 };
 
 /* ---------------- Bâtiments ----------------
@@ -20,59 +21,65 @@ const ITEMS = {
    prod/rate/store = production (par heure, à effectif complet) · capRes/cap = stockage */
 const BUILD = {
   coeur: { name: "Cœur de l'île", desc: "Le cristal de Lumérite qui maintient l'île dans les airs et projette le Champ de Lumérite, qui absorbe les radiations. Son niveau débloque tout le reste.",
-    size: 3, max: 6, res: 'cuivre', costs: [0, 1000, 4000, 12000, 30000, 70000], times: [0, 60, 300, 900, 1800, 3600],
+    size: 3, max: 25, res: 'cuivre', costs: Array.from({ length: 25 }, (_, i) => i ? Math.round(1000 * Math.pow(i, 2.2) / 10) * 10 : 0), times: Array.from({ length: 25 }, (_, i) => i ? Math.round(60 * Math.pow(i, 1.9)) : 0),
     hp: l => 1500 + 700 * l, top: '#3f6b58', side: '#2a4a3c', h: 30, cap: l => 1500 * l },
-  mine: { name: 'Foreuse à cuivre', desc: 'Extrait le cuivre des roches flottantes. Produit selon le nombre de travailleurs.', size: 2, max: 6, res: 'ether', base: 150, t: 10,
+  mine: { name: 'Foreuse à cuivre', desc: 'Extrait le cuivre des roches flottantes. Produit selon le nombre de travailleurs.', size: 2, max: 25, res: 'ether', base: 150, t: 10,
     hp: l => 250 + 100 * l, top: '#b87a46', side: '#7d5232', h: 14, prod: 'cuivre', rate: l => 1200 * l, store: l => 1000 * l, workers: true },
-  extracteur: { name: 'Puits de Lumérite', desc: "Extrait les éclats de Lumérite enfouis sous l'île. Produit selon le nombre de travailleurs.", size: 2, max: 6, res: 'cuivre', base: 150, t: 10,
+  extracteur: { name: 'Puits de Lumérite', desc: "Extrait les éclats de Lumérite enfouis sous l'île. Produit selon le nombre de travailleurs.", size: 2, max: 25, res: 'cuivre', base: 150, t: 10,
     hp: l => 250 + 100 * l, top: '#3f8f9c', side: '#2a5f6a', h: 14, prod: 'ether', rate: l => 1200 * l, store: l => 1000 * l, workers: true },
-  serre: { name: 'Serre céleste', desc: 'Cultive les vivres qui nourrissent tes colons.', size: 2, max: 6, res: 'cuivre', base: 120, t: 10,
+  serre: { name: 'Serre céleste', desc: 'Cultive les vivres qui nourrissent tes colons.', size: 2, max: 25, res: 'cuivre', base: 120, t: 10,
     hp: l => 250 + 100 * l, top: '#6f9e52', side: '#4a6e36', h: 10, prod: 'vivres', rate: l => 1000 * l, store: l => 1500 * l, workers: true },
-  coffre: { name: 'Coffre-fort', desc: 'Stocke ton cuivre.', size: 2, max: 6, res: 'ether', base: 300, t: 20,
+  coffre: { name: 'Coffre-fort', desc: 'Stocke ton cuivre.', size: 2, max: 25, res: 'ether', base: 300, t: 20,
     hp: l => 400 + 200 * l, top: '#9c6b3a', side: '#694626', h: 12, capRes: 'cuivre', cap: l => 1500 * l * l },
-  reservoir: { name: 'Réservoir de Lumérite', desc: 'Stocke ta Lumérite.', size: 2, max: 6, res: 'cuivre', base: 300, t: 20,
+  reservoir: { name: 'Réservoir de Lumérite', desc: 'Stocke ta Lumérite.', size: 2, max: 25, res: 'cuivre', base: 300, t: 20,
     hp: l => 400 + 200 * l, top: '#4c6f8a', side: '#33495c', h: 12, capRes: 'ether', cap: l => 1500 * l * l },
-  grenier: { name: 'Grenier suspendu', desc: 'Stocke tes vivres.', size: 2, max: 6, res: 'cuivre', base: 250, t: 20,
+  grenier: { name: 'Grenier suspendu', desc: 'Stocke tes vivres.', size: 2, max: 25, res: 'cuivre', base: 250, t: 20,
     hp: l => 400 + 150 * l, top: '#b89a5a', side: '#7d683c', h: 12, capRes: 'vivres', cap: l => 1500 * l * l },
-  cabane: { name: 'Cabane de colons', desc: 'Loge des colons. Plus de logements = plus de survivants qui rejoignent ton île.', size: 2, max: 6, res: 'cuivre', base: 100, t: 10,
+  cabane: { name: 'Cabane de colons', desc: 'Loge des colons. Plus de logements = plus de survivants qui rejoignent ton île.', size: 2, max: 25, res: 'cuivre', base: 100, t: 10,
     hp: l => 200 + 80 * l, top: '#a87452', side: '#714c34', h: 10, housing: l => 4 + 2 * l },
-  infirmerie: { name: 'Infirmerie', desc: 'Soigne les colons irradiés.', size: 2, max: 6, res: 'ether', base: 300, t: 30,
+  infirmerie: { name: 'Infirmerie', desc: 'Soigne les colons irradiés.', size: 2, max: 25, res: 'ether', base: 300, t: 30,
     hp: l => 300 + 100 * l, top: '#d8e4e0', side: '#93a8a2', h: 12, heal: l => l },
-  academie: { name: 'Académie des vents', desc: 'Débloque les recherches : économie, survie et art militaire.', size: 3, max: 6, res: 'cuivre', base: 500, t: 40,
+  academie: { name: 'Académie des vents', desc: 'Débloque les recherches : économie, survie et art militaire.', size: 3, max: 25, res: 'cuivre', base: 500, t: 40,
     hp: l => 500 + 150 * l, top: '#5a6aa8', side: '#3c4775', h: 16 },
-  phare: { name: 'Phare des héros', desc: "Attire les héros de l'Archipel. Son niveau fixe le niveau maximum de tes héros (10 par niveau).", size: 2, max: 6, res: 'ether', base: 400, t: 30,
+  phare: { name: 'Phare des héros', desc: "Attire les héros de l'Archipel. Son niveau fixe le niveau maximum de tes héros (10 par niveau).", size: 2, max: 25, res: 'ether', base: 400, t: 30,
     hp: l => 400 + 120 * l, top: '#c9c2b0', side: '#8f887a', h: 14 },
-  atelier: { name: 'Atelier de guerre', desc: 'Forme les troupes. Chaque niveau débloque une nouvelle unité.', size: 3, max: 4, res: 'ether', base: 200, t: 20,
+  atelier: { name: 'Atelier de guerre', desc: 'Forme les troupes. Chaque niveau débloque une nouvelle unité.', size: 3, max: 25, res: 'ether', base: 200, t: 20,
     hp: l => 500 + 150 * l, top: '#a8604c', side: '#713c2f', h: 18 },
-  quai: { name: "Quai d'embarquement", desc: "Héberge ton armée. Chaque niveau augmente la capacité.", size: 3, max: 6, res: 'ether', base: 250, t: 30,
+  quai: { name: "Quai d'embarquement", desc: "Héberge ton armée. Chaque niveau augmente la capacité.", size: 3, max: 25, res: 'ether', base: 250, t: 30,
     hp: l => 400 + 100 * l, top: '#8a7a5c', side: '#5c513d', h: 8, army: l => 15 + 10 * l },
-  canon: { name: 'Canon à vapeur', desc: 'Défense au sol, gros dégâts.', size: 2, max: 6, res: 'cuivre', base: 250, t: 15,
+  canon: { name: 'Canon à vapeur', desc: 'Défense au sol, gros dégâts.', size: 2, max: 25, res: 'cuivre', base: 250, t: 15,
     hp: l => 420 + 150 * l, top: '#55606e', side: '#383f49', h: 16, def: { range: 7, dmg: l => 14 + 7 * l, cd: 0.9, ground: true, air: false } },
-  baliste: { name: 'Baliste céleste', desc: 'Tire de lourds carreaux sur les cibles au sol et aériennes.', size: 2, max: 6, res: 'cuivre', base: 600, t: 30,
+  baliste: { name: 'Baliste céleste', desc: 'Tire de lourds carreaux sur les cibles au sol et aériennes.', size: 2, max: 25, res: 'cuivre', base: 600, t: 30,
     hp: l => 380 + 130 * l, top: '#6f5a3f', side: '#4a3c2a', h: 22, def: { range: 9, dmg: l => 24 + 10 * l, cd: 1.5, ground: true, air: true } },
-  caserne: { name: "Caserne d'escouade", desc: "Abrite une escouade de 3 héros. Chaque caserne ouvre une nouvelle escouade (4 au maximum) et renforce ses héros : +3 % de PV et de dégâts par niveau.", size: 2, max: 6, res: 'cuivre', base: 400, t: 30,
+  caserne: { name: "Caserne d'escouade", desc: "Abrite une escouade de 3 héros. Chaque caserne ouvre une nouvelle escouade (4 au maximum) et renforce ses héros : +3 % de PV et de dégâts par niveau.", size: 2, max: 25, res: 'cuivre', base: 400, t: 30,
     hp: l => 450 + 150 * l, top: '#7a5aa8', side: '#4e3a6e', h: 16 },
-  forge: { name: 'Forge des héros', desc: "Forge et améliore l'équipement de tes héros : armes, armures, casques et talismans.", size: 2, max: 6, res: 'cuivre', base: 900, t: 60,
+  forge: { name: 'Forge des héros', desc: "Forge et améliore l'équipement de tes héros : armes, armures, casques et talismans.", size: 2, max: 25, res: 'cuivre', base: 900, t: 60,
     hp: l => 500 + 160 * l, top: '#8a5a3a', side: '#5a3a26', h: 18 },
-  chantier: { name: 'Chantier naval', desc: 'Construit et améliore le Cuirassé céleste qui accompagne tes héros en raid et tire une Salve de Lumérite toutes les 20 secondes.', size: 3, max: 6, res: 'ether', base: 800, t: 60,
+  chantier: { name: 'Chantier naval', desc: 'Abrite le Cuirassé céleste, qui accompagne tes héros en raid et tire une Salve de Lumérite toutes les 20 secondes. Améliore-le avec des codes numériques.', size: 3, max: 1, res: 'ether', base: 800, t: 60,
     hp: l => 600 + 180 * l, top: '#5a6a8a', side: '#3a4a5e', h: 14 },
   hangar: { name: 'Abri de bâtisseur', desc: "Abrite un bâtisseur mécanique : un chantier de plus en parallèle.", size: 2, max: 1, res: 'perles',
     hp: l => 300, top: '#d9b45a', side: '#9a7d38', h: 12, instant: true },
-  mur: { name: 'Rempart', desc: 'Bloque les troupes au sol ennemies. Amélioration instantanée.', size: 1, max: 6, res: 'cuivre', base: 50, t: 0,
+  mur: { name: 'Rempart', desc: 'Bloque les troupes au sol ennemies. Amélioration instantanée.', size: 1, max: 25, res: 'cuivre', base: 50, t: 0,
     hp: l => 300 * l, top: '#9aa3ad', side: '#6b737c', h: 12 },
 };
 const SHOP_ORDER = ['cabane', 'serre', 'mine', 'extracteur', 'grenier', 'coffre', 'reservoir', 'infirmerie', 'academie', 'phare', 'caserne', 'forge', 'chantier', 'canon', 'baliste', 'mur', 'atelier', 'quai', 'hangar'];
 
 // Nombre maximum par niveau du Cœur (index = niveau - 1)
-const LIMITS = {
-  coeur: [1, 1, 1, 1, 1, 1], mine: [1, 2, 3, 4, 5, 6], extracteur: [1, 2, 3, 4, 5, 6], serre: [1, 2, 3, 4, 5, 6],
-  coffre: [1, 1, 2, 2, 3, 3], reservoir: [1, 1, 2, 2, 3, 3], grenier: [1, 1, 2, 2, 3, 3], cabane: [3, 4, 5, 6, 7, 8],
-  infirmerie: [0, 1, 1, 1, 1, 1], academie: [0, 1, 1, 1, 1, 1], phare: [1, 1, 1, 1, 1, 1],
-  atelier: [1, 1, 1, 1, 1, 1], quai: [1, 1, 2, 2, 3, 3], canon: [1, 2, 2, 3, 3, 4],
-  caserne: [1, 1, 2, 2, 3, 4],
-  forge: [0, 0, 1, 1, 1, 1], chantier: [0, 1, 1, 1, 1, 1], // 1re escouade dès le niv. 1, 2e au niv. 3, 3e au niv. 5, 4e au niv. 6
-  baliste: [0, 1, 1, 2, 2, 3], hangar: [2, 3, 3, 4, 4, 5], mur: [0, 20, 40, 60, 80, 100],
+// Nombre maximum de chaque bâtiment selon le niveau du Cœur (1 à 25)
+const CORE_MAX = 25;
+const LIM_RULES = {
+  coeur: L => 1,
+  mine: L => Math.min(8, 1 + Math.floor((L + 1) / 3)), extracteur: L => Math.min(8, 1 + Math.floor((L + 1) / 3)), serre: L => Math.min(8, 1 + Math.floor((L + 1) / 3)),
+  coffre: L => Math.min(4, 1 + Math.floor(L / 5)), reservoir: L => Math.min(4, 1 + Math.floor(L / 5)), grenier: L => Math.min(4, 1 + Math.floor(L / 5)),
+  cabane: L => Math.min(12, 3 + Math.floor(L / 2)),
+  infirmerie: L => L >= 2 ? Math.min(3, 1 + Math.floor(L / 10)) : 0, academie: L => L >= 2 ? 1 : 0, phare: L => 1,
+  atelier: L => 1, quai: L => Math.min(4, 1 + Math.floor(L / 6)), canon: L => Math.min(8, 1 + Math.floor(L / 3)),
+  caserne: L => L >= 16 ? 4 : L >= 9 ? 3 : L >= 4 ? 2 : 1, // 1re dès le début, 2e au niv. 4, 3e au niv. 9, 4e au niv. 16 (5e : pack)
+  forge: L => L >= 9 ? 1 : 0, chantier: L => L >= 13 ? 1 : 0,
+  baliste: L => L >= 2 ? Math.min(6, 1 + Math.floor(L / 3)) : 0, hangar: L => Math.min(5, 2 + Math.floor(L / 6)), mur: L => L >= 2 ? Math.min(200, 20 * L) : 0,
 };
+const LIMITS = {};
+for (const k in LIM_RULES) LIMITS[k] = Array.from({ length: CORE_MAX }, (_, i) => LIM_RULES[k](i + 1));
 
 /* ---------------- Survie ---------------- */
 const SURV = {
@@ -96,6 +103,30 @@ const TROOPS = {
   golem: { name: 'Golem de vapeur', desc: 'Colosse blindé qui ne cible que les défenses.', hp: 600, dmg: 22, cd: 1.2, range: 1, speed: 0.6, space: 5, cost: 250, time: 30, atelier: 3, color: '#9aa0b5', target: 'def', air: false },
   brulot: { name: 'Brûlot volant', desc: 'Ballon incendiaire : survole les remparts et bombarde les défenses.', hp: 150, dmg: 70, cd: 2, range: 0.5, speed: 0.8, space: 4, cost: 200, time: 25, atelier: 4, color: '#ff6b5a', target: 'def', air: true },
 };
+
+/* ---------------- Évolutions des troupes ----------------
+   3 classes × 8 rangs. Rangs 1 à 7 : niveau de l'Atelier de guerre ; rang 8 : recherche « Doctrine d'Éclat ». */
+const TROOP_CLASSES = {
+  mousse: { cls: 'Mêlée', names: ['Mousse', 'Matelot', 'Bretteur', 'Vétéran des ponts', "Sabreur d'acier", 'Gardien du Cœur', 'Lame de Lumérite', "Champion d'Éclat"] },
+  harponneur: { cls: 'Tir', names: ['Harponneuse', 'Tireuse', 'Arbalétrière', 'Fusilière', 'Canonnière', "Tireuse d'élite", 'Œil de Lumérite', "Sentinelle d'Éclat"] },
+  golem: { cls: 'Colosse', names: ['Golem de vapeur', 'Golem de fer', 'Golem blindé', 'Golem de guerre', 'Titan de cuivre', "Titan d'acier", 'Colosse de Lumérite', "Léviathan d'Éclat"] },
+};
+const TIER_ATELIER = [1, 3, 6, 9, 12, 15, 18, 20]; // niveau d'Atelier requis par rang
+const TIER_COL = ['#c8ccd8', '#8ad86a', '#5aa8ff', '#b07cff', '#ffb347', '#ff6a5a', '#5af08a', '#ffe08a'];
+const troopId = (base, t) => t === 1 ? base : base + '_' + t;
+for (const base in TROOP_CLASSES) {
+  const B0 = TROOPS[base]; B0.base = base; B0.tier = 1; B0.atelier = 1;
+  for (let t = 2; t <= 8; t++) {
+    const m = Math.pow(1.32, t - 1);
+    TROOPS[troopId(base, t)] = Object.assign({}, B0, {
+      name: TROOP_CLASSES[base].names[t - 1], base, tier: t, atelier: TIER_ATELIER[t - 1],
+      hp: Math.round(B0.hp * m), dmg: Math.round(B0.dmg * m), cost: Math.round(B0.cost * Math.pow(1.3, t - 1)), time: Math.round(B0.time * Math.pow(1.25, t - 1)),
+      desc: `${TROOP_CLASSES[base].cls} · rang ${t}. ` + B0.desc, color: TIER_COL[t - 1],
+    });
+  }
+  B0.name = TROOP_CLASSES[base].names[0];
+}
+TROOPS.brulot.base = 'brulot'; TROOPS.brulot.tier = 1; TROOPS.brulot.atelier = 5;
 
 /* ---------------- Héros ---------------- */
 const RARITY = {
@@ -136,6 +167,7 @@ const RESEARCH = {
   marche: { cat: 'mil', name: 'Logistique', txt: 'Marches simultanées', per: 1, max: 3, c: [600, 600], t: 60, flat: true },
   vitesse: { cat: 'mil', name: 'Voiles légères', txt: 'Vitesse de marche', per: 0.08, max: 5, c: [300, 300], t: 30 },
   charge: { cat: 'mil', name: 'Soutes renforcées', txt: 'Capacité de récolte', per: 0.10, max: 5, c: [300, 300], t: 30 },
+  elite: { cat: 'mil', name: "Doctrine d'Éclat", txt: 'Débloque les troupes de rang 8', per: 1, max: 1, c: [60000, 60000], t: 7200, flat: true },
   formation: { cat: 'mil', name: 'Instruction', txt: 'Vitesse de formation', per: 0.08, max: 5, c: [250, 350], t: 30 },
 };
 const RCAT = { eco: 'Économie', surv: 'Survie', mil: 'Militaire' };
@@ -158,6 +190,7 @@ const ISLE_B = ['des Cendres', 'du Vent Gris', 'Pourpre', 'des Corsaires', "d'Am
    check(S) renvoie [valeur, objectif] */
 const MAIN_QUESTS = [
   { txt: 'Récolte une production (touche une bulle)', check: () => [S.stats.collect, 1], rew: { cuivre: 300 } },
+  { txt: "Construis une Caserne d'escouade (menu Construire)", check: () => [countBuilt('caserne'), 1], rew: { boussole: 1, perles: 50 } },
   { txt: 'Construis une 3e Cabane de colons', check: () => [countBuilt('cabane'), 3], rew: { vivres: 500 } },
   { txt: 'Forme 5 troupes', check: () => [S.stats.trained, 5], rew: { ether: 400 } },
   { txt: 'Recrute un héros au Phare', check: () => [S.stats.recruits, 1], rew: { boussole: 2 } },
@@ -171,13 +204,19 @@ const MAIN_QUESTS = [
   { txt: 'Gagne un raid contre une île rivale', check: () => [S.stats.raidWins, 1], rew: { cuivre: 2500 } },
   { txt: 'Survis à une vague de radiations', check: () => [S.stats.storms, 1], rew: { ether: 2500 } },
   { txt: "Améliore le Cœur de l'île au niv. 3", check: () => [coreLvl(), 3], rew: { perles: 200, boussole: 3 } },
+  { txt: "Améliore le Cœur de l'île au niv. 4 (2e caserne d'escouade)", check: () => [coreLvl(), 4], rew: { perles: 300, boussole: 3 } },
   { txt: 'Monte un héros au niv. 10', check: () => [maxHeroLvl(), 10], rew: { manuel: 10 } },
   { txt: 'Vaincs 5 Mutants', check: () => [S.stats.beasts, 5], rew: { boussole: 3 } },
   { txt: 'Atteins 2 000 de puissance', check: () => [power(), 2000], rew: { perles: 300 } },
-  { txt: "Améliore le Cœur de l'île au niv. 4", check: () => [coreLvl(), 4], rew: { perles: 300, boussole: 5 } },
+  { txt: "Améliore le Cœur de l'île au niv. 6", check: () => [coreLvl(), 6], rew: { perles: 400, boussole: 5 } },
   { txt: 'Atteins 30 colons', check: () => [S.pop.n, 30], rew: { vivres: 8000 } },
-  { txt: "Améliore le Cœur de l'île au niv. 5", check: () => [coreLvl(), 5], rew: { perles: 500, boussole: 5 } },
-  { txt: "Améliore le Cœur de l'île au niv. 6", check: () => [coreLvl(), 6], rew: { perles: 1000, boussole: 10 } },
+  { txt: "Améliore le Cœur de l'île au niv. 9 (équipement et 3e caserne)", check: () => [coreLvl(), 9], rew: { perles: 600, boussole: 6 } },
+  { txt: 'Construis la Forge des héros', check: () => [countBuilt('forge'), 1], rew: { cuivre: 20000, code: 5 } },
+  { txt: "Améliore le Cœur de l'île au niv. 13 (Cuirassé céleste)", check: () => [coreLvl(), 13], rew: { perles: 800, code: 10 } },
+  { txt: 'Construis le Chantier naval', check: () => [countBuilt('chantier'), 1], rew: { code: 15 } },
+  { txt: "Améliore le Cœur de l'île au niv. 16 (4e caserne)", check: () => [coreLvl(), 16], rew: { perles: 1000, boussole: 8 } },
+  { txt: "Améliore le Cœur de l'île au niv. 20", check: () => [coreLvl(), 20], rew: { perles: 1500, boussole: 10 } },
+  { txt: "Améliore le Cœur de l'île au niv. 25", check: () => [coreLvl(), 25], rew: { perles: 3000, boussole: 15 } },
   { txt: 'Vaincs le Titan du Grand Éclair', check: () => [S.stats.titans || 0, 1], rew: { perles: 2000, boussole: 10, manuel: 30 } },
 ];
 const DAILY = [
