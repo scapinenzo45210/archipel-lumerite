@@ -201,7 +201,18 @@ const GL = { ok: false };
   }
   function mesh(geo, m, x = 0, y = 0, z = 0, sh = true) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; return o; }
   // boîte posée au sol (y = bas)
-  const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => { const o = mesh(boxGeo(w, h, d), m, x, y + h / 2, z); g.add(o); return o; };
+  // boîte aux arêtes biseautées (accroche la lumière comme un vrai modèle), mise en cache par taille
+  const BEV = new Map();
+  function bevelGeo(w, h, d) {
+    const k = w.toFixed(3) + h.toFixed(3) + d.toFixed(3);
+    if (BEV.has(k)) return BEV.get(k);
+    const b = Math.min(0.035, Math.min(w, h, d) * 0.18), sh = new THREE.Shape();
+    sh.moveTo(-w / 2 + b, -h / 2 + b); sh.lineTo(w / 2 - b, -h / 2 + b); sh.lineTo(w / 2 - b, h / 2 - b); sh.lineTo(-w / 2 + b, h / 2 - b); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 });
+    geo.translate(0, 0, -(d - 2 * b) / 2); geo.computeVertexNormals();
+    BEV.set(k, geo); return geo;
+  }
+  const box = (g, w, h, d, m, x = 0, y = 0, z = 0) => { const big = Math.min(w, h, d) > 0.09 && !(m && m.transparent); const o = mesh(big ? bevelGeo(w, h, d) : boxGeo(w, h, d), m, x, y + h / 2, z); g.add(o); return o; };
   const cyl = (g, rt, rb, h, m, x = 0, y = 0, z = 0, seg = 20) => { const o = mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y + h / 2, z); g.add(o); return o; };
   const sph = (g, r, m, x = 0, y = 0, z = 0, seg = 16) => { const o = mesh(new THREE.SphereGeometry(r, seg, Math.max(8, seg * 0.75 | 0)), m, x, y, z); g.add(o); return o; };
   const dome = (g, r, m, x = 0, y = 0, z = 0) => { const o = mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), m, x, y, z); g.add(o); return o; };
@@ -717,6 +728,22 @@ const GL = { ok: false };
       if (L >= 5) { cyl(g, 0.06, 0.08, 1.9, mat('#c98a2a', { metal: 0.5 }), 1.2, 0.24, -1.2, 8); const arm = mesh(boxGeo(1.3, 0.07, 0.07), mat('#c98a2a', { metal: 0.5 }), 0.6, 2.1, -1.2); arm.rotation.y = 2.6; g.add(arm); }
     },
   };
+  // petits objets du quotidien autour des bâtiments : pneus, palettes, caisses, tonneaux, sacs, tuyaux
+  const CONTACT = new THREE.MeshBasicMaterial({ map: TEX.glow, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
+  function clutter(g, b, s) {
+    const r = seeded(b.id * 41 + 7), n = 2 + Math.floor(r() * 3), e = s / 2 - 0.12;
+    // ombre de contact sous le bâtiment
+    const cs = mesh(new THREE.PlaneGeometry(s * 1.25, s * 1.25), CONTACT, 0, 0.006, 0, false); cs.rotation.x = -Math.PI / 2; cs.receiveShadow = false; g.add(cs);
+    for (let i = 0; i < n; i++) {
+      const side = Math.floor(r() * 2), u = (r() - 0.5) * 2 * e, x = side ? e + 0.05 : u, z = side ? u : e + 0.05, t = r();
+      if (t < 0.2) { const ti = mesh(new THREE.TorusGeometry(0.075, 0.035, 6, 14), mat('#222226', { rough: 0.9 }), x, 0.04, z); ti.rotation.x = Math.PI / 2; g.add(ti); if (r() < 0.5) { const t2 = ti.clone(); t2.position.y = 0.1; g.add(t2); } }
+      else if (t < 0.4) { const pal = mat('#a8845a', { tex: 'planks' }); for (let k = 0; k < 3; k++) box(g, 0.28, 0.02, 0.05, pal, x, 0.02 + (k ? 0.03 : 0), z - 0.09 + k * 0.09); if (r() < 0.6) box(g, 0.22, 0.14, 0.2, mat('#7a6a5a', { tex: 'planks' }), x, 0.07, z); }
+      else if (t < 0.6) { crate(g, x, z, 0.16 + r() * 0.06, 0.12); if (r() < 0.5) crate(g, x + 0.04, z + 0.03, 0.13, 0.32); }
+      else if (t < 0.75) barrel(g, x, z, ['#8a5a34', '#5a6a7a', '#7a3a2a'][Math.floor(r() * 3)]);
+      else if (t < 0.88) for (let k = 0; k < 3; k++) sph(g, 0.07, mat('#c8b48a', { rough: 1 }), x + (k - 1) * 0.1, 0.06 + (k === 1 ? 0.06 : 0), z, 7);
+      else { const pp = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), mat('#6a6e78', { metal: 0.7, rough: 0.5 }), x, 0.05, z); pp.rotation.z = Math.PI / 2; pp.rotation.y = r() * 3; g.add(pp); }
+    }
+  }
   // décor qui grandit avec le niveau : lanternes, bannière, liseré doré, cristaux, aura
   const LVL_COL = ['#8a8494', '#6a3fb0', '#3a6aa8', '#2f8a5a', '#c98a2a', '#c0392b'];
   function levelDecor(g, b, L, s) {
@@ -741,7 +768,7 @@ const GL = { ok: false };
         if (EVOLVE[b.type]) EVOLVE[b.type](body, L);
         if (b.type !== 'mur' && b.type !== 'coeur') { const k = 1 + 0.06 * (L - 1); body.scale.set(1 + 0.02 * (L - 1), k, 1 + 0.02 * (L - 1)); body.userData.top = (body.userData.top || 40) * k; }
         g.userData.top = body.userData.top; g.userData.smoke = body.userData.smoke; g.userData.smokeCol = body.userData.smokeCol;
-        if (b.type !== 'mur') levelDecor(g, b, L, s);
+        if (b.type !== 'mur') { levelDecor(g, b, L, s); clutter(g, b, s); }
         if (!ghost) mergeStatic(body);
       }
     }
