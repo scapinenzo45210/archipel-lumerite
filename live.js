@@ -10,8 +10,8 @@
 /* ---------------- Déchets radioactifs ---------------- */
 const WASTE = { every: 20 * 60 * 1000, max: 6, kinds: [
   { name: 'Fûts irradiés', time: 60, size: 1 },
-  { name: 'Débris du Grand Éclair', time: 150, size: 2 },
-  { name: 'Carcasse de dirigeable', time: 300, size: 2 },
+  { name: 'Débris du Grand Éclair', time: 60, size: 2 },
+  { name: 'Carcasse de dirigeable', time: 60, size: 2 },
 ] };
 const wasteRew = w => { const k = 1 + w.kind, c = Math.max(1, coreLvl()); return { cuivre: 150 * k * c, ether: 120 * k * c, vivres: 120 * k * c, manuel: k }; };
 function wasteOcc(x, y, s) {

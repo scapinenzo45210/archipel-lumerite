@@ -40,7 +40,9 @@ const GL = { ok: false };
         vec4 s = texture2D(tScene, vUv); float a = s.a;
         vec3 c = a > 0.001 ? s.rgb / a : vec3(0.0);
         c = aces(c * exposure);
-        float L = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(L), c, 1.06) * vec3(1.02, 1.0, 0.97);
+        float L = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(L), c, 0.9);
+        c = mix(c * vec3(0.92, 0.96, 1.06), c * vec3(1.05, 1.0, 0.9), smoothstep(0.15, 0.7, L));
+        c = (c - 0.5) * 1.12 + 0.5; c = max(c, 0.0);
         c = srgb(clamp(c, 0.0, 1.0)) * a;
         vec3 bl = (texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8) * strength;
         vec3 b = srgb(aces(bl * 0.9));
@@ -84,8 +86,8 @@ const GL = { ok: false };
   const PX = 1 / 39.19; // pixels → unités de hauteur
 
   /* ---------- lumière : couchant chaud à gauche, ciel violet ---------- */
-  const hemi = new THREE.HemisphereLight(0xcab8ff, 0x3e5a34, 1.15); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffd2a0, 2.6);
+  const hemi = new THREE.HemisphereLight(0xc8c4dc, 0x4a4434, 1.15); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffd8b0, 3.0);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
   const fill = new THREE.DirectionalLight(0x8a7aff, 0.55); scene.add(fill, fill.target);
@@ -143,6 +145,43 @@ const GL = { ok: false };
     }),
     glow: texCanvas(128, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }, false),
   };
+
+  /* ---------- matériaux photoréalistes (textures CC0 intégrées dans tex.js) ---------- */
+  const texCache = {}, TEX_IMG = {};
+  // préchargement : toutes les images décodées dès le lancement
+  if (typeof TEX_DATA !== 'undefined') for (const k in TEX_DATA) { const im = new Image(); im.src = TEX_DATA[k]; TEX_IMG[k] = im; }
+  function ptex(key, srgb, rep) {
+    const id = key + rep[0] + 'x' + rep[1];
+    if (texCache[id]) return texCache[id];
+    if (typeof TEX_DATA === 'undefined' || !TEX_DATA[key]) return null;
+    const im = TEX_IMG[key], t = new THREE.Texture(im);
+    if (im.complete && im.naturalWidth) t.needsUpdate = true; else im.addEventListener('load', () => { t.needsUpdate = true; });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    return (texCache[id] = t);
+  }
+  function pbr(name, rep = [1, 1], o = {}) {
+    const map = ptex(name + 'diff', true, rep);
+    if (!map) return new THREE.MeshStandardMaterial({ color: o.color || '#777', roughness: 0.9 });
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: ptex(name + 'nor', false, rep), roughness: 0.92, envMapIntensity: 0.35, normalScale: new THREE.Vector2(o.ns || 1.2, o.ns || 1.2), metalness: 0 });
+    // multiplicateur de luminosité en espace linéaire (les textures réalistes sont sombres)
+    const k = o.k || [1.8, 1.8, 1.8]; m.color.setRGB(k[0], k[1], k[2], THREE.LinearSRGBColorSpace);
+    return m;
+  }
+  // rocher organique : icosaèdre subdivisé, bosselé, ombrage lisse
+  function rockGeo(r, seed, flat = 0.75) {
+    const geo = new THREE.IcosahedronGeometry(r, 2), p = geo.attributes.position, rr = seeded(seed);
+    const ph = [rr() * 6, rr() * 6, rr() * 6];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + Math.sin(x * 3.1 + ph[0]) * 0.12 + Math.sin(y * 4.3 + ph[1]) * 0.1 + Math.sin(z * 5.7 + ph[2]) * 0.08;
+      p.setXYZ(i, x * n, (y > 0 ? y * flat : y * 0.35) * n, z * n);
+    }
+    geo.computeVertexNormals();
+    // coordonnées de texture par projection (pas d'étirement)
+    const uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.8 + p.getY(i) * 0.3, p.getZ(i) * 0.8 + p.getY(i) * 0.5);
+    return geo;
+  }
 
   /* ---------- matériaux et géométries ---------- */
   const MATS = new Map();
@@ -719,9 +758,8 @@ const GL = { ok: false };
     const g = new THREE.Group(), n = B.hi - B.lo, c = (B.lo + B.hi) / 2;
     g.position.set(c, 0, c);
     // plateau d'herbe
-    const gm = new THREE.MeshStandardMaterial({ map: TEX.grass.clone(), roughness: 0.95 });
-    gm.map.needsUpdate = true; gm.map.repeat.set(n / 4, n / 4);
-    const dirt = mat('#8a6040');
+    const gm = pbr('grassground', [0.3, 0.3], { k: [1.5, 2.1, 1.1], ns: 1.3 });
+    const dirt = pbr('cliffside', [0.35, 0.35], { k: [1.6, 1.4, 1.25] });
     const top = mesh(boxGeo(n, 0.32, n), [dirt, dirt, gm, dirt, dirt, dirt], 0, -0.16, 0, false); top.receiveShadow = true; g.add(top);
     // rebord herbeux arrondi
     const lipM = mat('#5fae5f');
@@ -743,7 +781,7 @@ const GL = { ok: false };
     };
     const yAt = t => -0.26 - t * depth - (t > 0.6 ? Math.pow((t - 0.6) / 0.4, 2) * depth * 0.15 : 0);
     const pos = [], cols = [], idx = [];
-    const cSoil = new THREE.Color('#7a5236'), cTop = new THREE.Color('#c9a6cf'), cBot = new THREE.Color('#2e2148'), cWarm = new THREE.Color('#ffb084'), cMoss = new THREE.Color('#5a8a4a');
+    const cSoil = new THREE.Color('#8a7060'), cTop = new THREE.Color('#c8b8c0'), cBot = new THREE.Color('#3a3040'), cWarm = new THREE.Color('#ffb084'), cMoss = new THREE.Color('#5a8a4a');
     for (let l = 0; l <= LV; l++) {
       const t = Math.pow(l / LV, 1.25);
       for (let m = 0; m < M; m++) {
@@ -769,7 +807,9 @@ const GL = { ok: false };
     const ug = new THREE.BufferGeometry();
     ug.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ug.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     ug.setIndex(idx); ug.computeVertexNormals();
-    g.add(mesh(ug, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 0, 0, 0, false));
+    { const uvs = [], pp = ug.attributes.position; for (let i = 0; i < pp.count; i++) { const a = Math.atan2(pp.getZ(i), pp.getX(i)); uvs.push(a / Math.PI * n * 0.5, pp.getY(i) * 0.4); } ug.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); }
+    const cm = pbr('cliffside', [1, 1], { ns: 1.6, k: [1.7, 1.55, 1.6] });
+    g.add(mesh(ug, cm, 0, 0, 0, false));
     // stalactites rocheuses sous l'île
     for (let i = 0; i < 10 + n; i++) {
       const a = rr() * Math.PI * 2, t = 0.45 + rr() * 0.5, [x, z] = surf(a, t), k = 0.55 + rr() * 0.35, len = 0.6 + rr() * 2.2;
@@ -1369,8 +1409,8 @@ const GL = { ok: false };
 
   /* ---------- L'Extinction des mutants : planète Nécrosa en 3D ---------- */
   const extScene = new THREE.Scene();
-  extScene.add(new THREE.HemisphereLight(0xffb898, 0x3a1a20, 1.1));
-  const eSun = new THREE.DirectionalLight(0xffa070, 2.4); eSun.castShadow = true; eSun.shadow.mapSize.set(2048, 2048); eSun.shadow.bias = -0.0006; extScene.add(eSun, eSun.target);
+  extScene.add(new THREE.HemisphereLight(0xd8a890, 0x2a1810, 1.1));
+  const eSun = new THREE.DirectionalLight(0xffb080, 3.2); eSun.castShadow = true; eSun.shadow.mapSize.set(2048, 2048); eSun.shadow.bias = -0.0006; extScene.add(eSun, eSun.target);
   const eFill = new THREE.DirectionalLight(0x6aff9a, 0.7); extScene.add(eFill, eFill.target);
   const planetTex = texCanvas(1024, (g2, s2) => {
     const r = seeded(321);
@@ -1383,29 +1423,52 @@ const GL = { ok: false };
   });
   let extBuilt = '', extStatic = null, extDyn = null, extHero = null, extFoes = [];
   const ROCK_M = () => new THREE.MeshStandardMaterial({ color: '#7a4a3a', roughness: 0.95, flatShading: true });
+  // hauteur du terrain de Nécrosa (plat autour du chemin de combat)
+  function extH(x, z) {
+    let h = Math.sin(x * 0.21 + z * 0.13) * 1.2 + Math.sin(x * 0.53 - z * 0.37) * 0.5 + Math.sin(x * 1.3 + z * 1.1) * 0.15;
+    const k = Math.max(0, Math.min(1, (z - 3) / 3.0)), i = Math.max(1, Math.round((z - 6) / 3)), px = 16 + Math.sin(i * 0.7) * 7;
+    const d = Math.abs(x - px); h *= Math.min(1, Math.max(0.05, (d - 1.8) / 4));
+    // cratères
+    for (const [cx2, cz2, r2] of EXT_CRATERS) { const dd = Math.hypot(x - cx2, z - cz2); if (dd < r2 * 1.3) h += dd < r2 ? -1.2 * (1 - dd * dd / (r2 * r2)) : 0.5 * Math.sin((dd - r2) / (r2 * 0.3) * Math.PI); }
+    return h * k + (1 - k) * h;
+  }
+  const EXT_CRATERS = []; { const r0 = seeded(5); for (let i = 0; i < 40; i++) { const z = 8 + r0() * 160, side = r0() < 0.5 ? -1 : 1; EXT_CRATERS.push([16 + side * (8 + r0() * 12), z, 1.5 + r0() * 3]); } }
   function buildExtStatic(N) {
     if (extStatic) extScene.remove(extStatic);
     const g = new THREE.Group(); g.userData.anim = [];
-    const p0 = extNodePos(1), pN = extNodePos(N), cx = 16, cz = (p0[1] + pN[1]) / 2, len = pN[1] - p0[1] + 30;
-    planetTex.repeat.set(3, len / 18);
-    const ground = mesh(new THREE.PlaneGeometry(50, len), new THREE.MeshStandardMaterial({ map: planetTex, roughness: 0.95 }), cx, 0, cz, false); ground.rotation.x = -Math.PI / 2; g.add(ground);
-    const r = seeded(77);
-    // décor : rochers, cratères, arbres morts, cristaux radioactifs
-    for (let i = 0; i < N * 9; i++) {
-      const x = cx - 22 + r() * 44, z = p0[1] - 10 + r() * (len - 10);
-      let near = false; for (let k = Math.max(1, Math.floor((z - p0[1]) / 2.2) - 2); k < Math.floor((z - p0[1]) / 2.2) + 3 && k <= N; k++) { const p = extNodePos(k); if (Math.hypot(p[0] - x, p[1] - z) < 2.4) near = true; }
+    const p0 = extNodePos(1), pN = extNodePos(N), cx = 16, cz = (p0[1] + pN[1]) / 2, len = pN[1] - p0[1] + 40;
+    // terrain déformé, texture de sol brûlé
+    const tg = new THREE.PlaneGeometry(60, len, 90, Math.round(len * 1.4)); tg.rotateX(-Math.PI / 2);
+    const tp = tg.attributes.position;
+    for (let i = 0; i < tp.count; i++) { const x = tp.getX(i) + cx, z = tp.getZ(i) + cz; tp.setY(i, extH(x, z)); }
+    tg.computeVertexNormals();
+    const ground = mesh(tg, pbr('dryground', [8, len / 7.5], { k: [2.3, 1.45, 1.15], ns: 1.6 }), cx, -0.05, cz, false); ground.receiveShadow = true; g.add(ground);
+    const r = seeded(77), rockM = pbr('cliffside', [1, 1], { k: [1.9, 1.35, 1.2], ns: 1.8 });
+    for (let i = 0; i < N * 7; i++) {
+      const x = cx - 26 + r() * 52, z = p0[1] - 14 + r() * (len - 10);
+      let near = false; for (let k = 1; k <= N; k++) { const p = extNodePos(k); if (Math.abs(p[1] - z) < 4 && Math.hypot(p[0] - x, p[1] - z) < 3) near = true; }
       if (near) continue;
-      const ty = r();
-      if (ty < 0.4) { const rk = mesh(new THREE.DodecahedronGeometry(0.3 + r() * 0.9, 0), ROCK_M(), x, 0.1, z); rk.scale.y = 0.5 + r() * 0.8; rk.rotation.y = r() * 6; g.add(rk); }
-      else if (ty < 0.55) { const cr = mesh(new THREE.TorusGeometry(0.8 + r() * 0.8, 0.18, 6, 18), ROCK_M(), x, 0.02, z, false); cr.rotation.x = Math.PI / 2; cr.scale.z = 0.6; g.add(cr); }
-      else if (ty < 0.7) { cyl(g, 0.06, 0.12, 1.4, mat('#3a2420'), x, 0, z, 5); for (let k = 0; k < 3; k++) { const br = mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.7, 4), mat('#3a2420'), x + (k - 1) * 0.15, 1.1 + k * 0.1, z); br.rotation.z = (k - 1) * 0.9; g.add(br); } }
-      else if (ty < 0.85) { crystal(g, 0.5 + r() * 0.8, 0.12, x, 0, z, (r() - 0.5) * 0.6); const sp = glowSprite(0x60ff90, 1.6, 0.45); sp.position.set(x, 0.4, z); g.add(sp); }
+      const ty = r(), y = extH(x, z);
+      if (ty < 0.55) { const s = 0.4 + r() * 1.6, rk = mesh(rockGeo(s, i * 7 + 3, 0.5 + r() * 0.7), rockM, x, y - s * 0.15, z); rk.rotation.y = r() * 6; g.add(rk); }
+      else if (ty < 0.72) { // arbre mort calciné, branches tordues
+        const tm = mat('#2a201c', { rough: 1 }), hgt = 1.6 + r() * 1.6;
+        const tr = mesh(new THREE.CylinderGeometry(0.05, 0.14, hgt, 7), tm, x, y + hgt / 2, z); tr.rotation.z = (r() - 0.5) * 0.25; g.add(tr);
+        for (let k = 0; k < 4; k++) { const bl = 0.5 + r() * 0.8, br = mesh(new THREE.CylinderGeometry(0.015, 0.05, bl, 5), tm, 0, 0, 0); const a = r() * 6.28; br.position.set(x + Math.cos(a) * bl * 0.35, y + hgt * (0.55 + k * 0.12), z + Math.sin(a) * bl * 0.35); br.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); g.add(br); }
+      } else if (ty < 0.8) { // carcasse de machine rouillée
+        const m2 = mat('#5a4038', { metal: 0.6, rough: 0.8 }), w = mesh(new THREE.CylinderGeometry(0.4, 0.4, 2.2, 10, 1, true), m2, x, y + 0.2, z); w.rotation.set(Math.PI / 2, r() * 3, 0.3); w.material.side = THREE.DoubleSide; g.add(w);
+      } else { const sx = r(); crystal(g, 0.4 + sx * 0.6, 0.09, x, y, z, (r() - 0.5) * 0.6, '#5ad078'); const sp = glowSprite(0x50e080, 1.4, 0.28); sp.position.set(x, y + 0.4, z); g.add(sp); }
     }
-    // chemin entre les combats
-    for (let i = 1; i < N; i++) { const a = extNodePos(i), b2 = extNodePos(i + 1); for (let k = 1; k < 6; k++) { const u = k / 6; sph(g, 0.09, mat('#c8a078', { flat: true }), a[0] + (b2[0] - a[0]) * u, 0.02, a[1] + (b2[1] - a[1]) * u, 5); } }
+    // chemin de dalles entre les combats
+    const slab = pbr('cliffside', [0.5, 0.5], { k: [1.8, 1.55, 1.4] });
+    for (let i = 1; i < N; i++) { const a = extNodePos(i), b2 = extNodePos(i + 1); for (let k = 1; k < 5; k++) { const u = k / 5, x = a[0] + (b2[0] - a[0]) * u, z = a[1] + (b2[1] - a[1]) * u, sl = mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 7), slab, x, extH(x, z) + 0.02, z, false); sl.rotation.y = k; g.add(sl); } }
+    // braises qui volent
+    const emb = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 1500 }, (_, i) => i % 3 === 0 ? cx - 25 + r() * 50 : i % 3 === 1 ? r() * 8 : p0[1] - 10 + r() * len), 3)),
+      new THREE.PointsMaterial({ color: 0xff8a40, size: 0.08, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    g.add(emb); g.userData.anim.push(t => { emb.position.y = (t * 0.4) % 8 - 4; });
     extScene.add(g); extStatic = g;
+    extScene.fog = new THREE.Fog(0x2a1418, 135, 185); // la caméra est à ~120 unités : le brouillard ne voile que le lointain
     eSun.target.position.set(cx, 0, cz); eSun.position.set(cx - 14, 30, cz + 18);
-    const sc = eSun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = len / 2 + 10; sc.bottom = -len / 2 - 10; sc.near = 1; sc.far = 150; sc.updateProjectionMatrix();
+    const sc = eSun.shadow.camera; sc.left = -34; sc.right = 34; sc.top = len / 2 + 10; sc.bottom = -len / 2 - 10; sc.near = 1; sc.far = 150; sc.updateProjectionMatrix();
     eFill.target.position.set(cx, 0, cz); eFill.position.set(cx + 20, 10, cz - 10);
   }
   function buildExtDyn(N, stage) {
@@ -1414,8 +1477,8 @@ const GL = { ok: false };
     for (let i = 1; i <= N; i++) {
       const [x, z] = extNodePos(i), boss = i % 5 === 0, done = i < stage, cur = i === stage;
       const R0 = boss ? 1.0 : 0.75;
-      cyl(g, R0, R0 + 0.12, 0.25, mat(done ? '#6a8a6a' : '#8a6a5a', { tex: 'stone' }), x, 0, z, 18);
-      const ring = mesh(new THREE.TorusGeometry(R0, 0.05, 6, 36), mat(done ? '#7affa8' : cur ? '#ffd34d' : '#8a4a3a', { em: done ? '#30e070' : cur ? '#ffb020' : '#000000', ei: done || cur ? 1.6 : 0 }), x, 0.27, z, false);
+      const yb = extH(x, z); { const ped = mesh(new THREE.CylinderGeometry(R0, R0 + 0.2, 0.5, 9), pbr('cliffside', [2, 0.4], { k: done ? [1.4, 1.8, 1.5] : [1.7, 1.45, 1.35] }), x, yb - 0.1, z); ped.receiveShadow = true; g.add(ped); }
+      const ring = mesh(new THREE.TorusGeometry(R0 - 0.05, 0.03, 6, 36), mat(done ? '#5ac080' : cur ? '#e8b040' : '#4a3030', { em: done ? '#208050' : cur ? '#c08020' : '#000000', ei: done || cur ? 1.2 : 0 }), x, yb + 0.16, z, false);
       ring.rotation.x = Math.PI / 2; g.add(ring);
       if (cur) g.userData.anim.push(t => { ring.scale.setScalar(1 + Math.sin(t * 4) * 0.06); });
       if (boss) for (const sd of [-1, 1]) { cyl(g, 0.03, 0.03, 1.6, mat('#3a2a2a'), x + sd * 0.9, 0.25, z - 0.6, 5); const fl = mesh(new THREE.PlaneGeometry(0.4, 0.5), new THREE.MeshStandardMaterial({ color: '#c0392b', side: THREE.DoubleSide }), x + sd * 0.9 + 0.2, 1.55, z - 0.6); g.add(fl); }
@@ -1423,7 +1486,7 @@ const GL = { ok: false };
       // mutants des prochains combats
       if (i >= stage && i < stage + 4) {
         const m = makeMutant((i - 1) % 4), M = m.userData.M, sc = (boss ? 0.62 : 0.48) * (1 + (i - stage) * 0) ;
-        m.scale.set(M.s * M.bulk * sc, M.s * sc, M.s * M.bulk * sc); m.position.set(x, 0.25, z); m.rotation.y = Math.PI * 0.85;
+        m.scale.set(M.s * M.bulk * sc, M.s * sc, M.s * M.bulk * sc); m.position.set(x, yb + 0.15, z); m.rotation.y = Math.PI * 0.85;
         m.traverse(o => { if (o.isMesh) o.castShadow = true; });
         g.add(m); extFoes.push({ m, i, base: m.position.clone() });
       }
@@ -1434,7 +1497,7 @@ const GL = { ok: false };
   GL.renderExt = function (t, dt, champ) {
     const dpr = Math.min(DPR, W < 700 ? 1.5 : 2);
     if (W !== lastW || H !== lastH || dpr !== lastDPR) { R.setPixelRatio(dpr); R.setSize(W, H, false); lastW = W; lastH = H; lastDPR = dpr; }
-    extScene.environment = scene.environment;
+    extScene.environment = null; // pas de reflets du ciel de l'île sur Nécrosa
     const st = S.ext.stage, N = Math.max(40, st + 10), key = N + ':' + st;
     if (extBuilt.split(':')[0] !== String(N)) buildExtStatic(N);
     if (extBuilt !== key) { buildExtDyn(N, st); extBuilt = key; }
@@ -1446,7 +1509,7 @@ const GL = { ok: false };
     const hx = cx - dx / dl * 1.35, hz = cz - dz / dl * 1.35;
     const F = typeof extFight !== 'undefined' ? extFight : null, foe = GL.extFoe(st);
     extHero.scale.setScalar(1.1 * extHero.userData.heroScale);
-    extHero.position.set(hx, 0.25, hz); extHero.rotation.y = Math.atan2(dx, dz);
+    extHero.position.set(hx, extH(hx, hz) + 0.05, hz); extHero.rotation.y = Math.atan2(dx, dz);
     const u = extHero.userData; u.lL.rotation.x = u.lR.rotation.x = 0; u.aL.rotation.x = -0.3; u.aR.rotation.x = -0.4 + Math.sin(t * 2) * 0.1;
     if (foe) { foe.m.position.copy(foe.base); foe.m.rotation.y = Math.atan2(-dx, -dz); const fd = foe.m.userData; fd.aL.rotation.x = 0.2 + Math.sin(t * 2) * 0.15; fd.aR.rotation.x = 0.1 - Math.sin(t * 2) * 0.15; }
     // animation du duel : élan de l'attaquant, recul du touché

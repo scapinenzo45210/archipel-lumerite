@@ -146,7 +146,7 @@ function tapExt(sx, sy) {
 // rendu de la scène de Nécrosa : ciel rouge, carte 3D, barres de vie et dégâts par-dessus
 const EXT_STARS = Array.from({ length: 90 }, () => [Math.random(), Math.random() * 0.6, Math.random() * 1.6]);
 function renderExtScene(dt, t) {
-  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#120814'); sky.addColorStop(0.5, '#3a1420'); sky.addColorStop(1, '#8a3a2a');
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a0608'); sky.addColorStop(0.5, '#241014'); sky.addColorStop(1, '#3a1a18');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   for (const [x, y, r] of EXT_STARS) { ctx.fillStyle = `rgba(255,230,220,${0.3 + Math.sin(t * 2 + x * 9) * 0.2})`; ctx.fillRect(x * W, y * H, r, r); }
   const mg = ctx.createRadialGradient(W * 0.82, H * 0.16, 4, W * 0.82, H * 0.16, 70); mg.addColorStop(0, '#d8ffe0'); mg.addColorStop(0.3, '#6af08a'); mg.addColorStop(1, 'rgba(60,200,90,0)');
