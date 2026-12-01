@@ -392,3 +392,140 @@ body:not(.hud-open) #c-quest { max-width: min(300px, 62vw); white-space: nowrap;
 .expe-banner.evt { background: radial-gradient(ellipse at 50% 120%, rgba(255,200,80,.35), transparent 60%), linear-gradient(180deg, #5a3a7a, #241a48); }
 .evt-ico { display: grid; place-items: center; font-size: 22px; border-radius: 50%; background: radial-gradient(circle, #ffe7a0, #c87a1a); }
 @media (max-width: 600px) { .res.vip { padding: 3px 6px; font-size: 11px; flex: 0 0 auto; } }
+
+/* ==========================================================================
+   Habillage v4 : panneaux en métal riveté, rubans de titre, boutons massifs
+   ========================================================================== */
+:root {
+  --brass: #c9a24a; --brass-hi: #f3dc94; --brass-lo: #6a4c18;
+  --plate-a: #3d3558; --plate-b: #231c38;
+  --copper-a: #e0874a; --copper-b: #9a4320; --copper-lo: #5a220e;
+  --rivet: radial-gradient(circle, #fff2c0 0 1px, #d8b45a 2px, #6a4c18 3.2px, transparent 4px);
+}
+/* Panneau principal : cadre en laiton, boulons aux coins, tôle striée */
+#modal .sheet {
+  border: 3px solid var(--brass); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 20px 16px 24px;
+  background:
+    radial-gradient(circle at 12px 12px, #fff2c0 0 1.5px, #d8b45a 2.5px, #5a3e12 5px, transparent 6px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #fff2c0 0 1.5px, #d8b45a 2.5px, #5a3e12 5px, transparent 6px),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, var(--plate-a), var(--plate-b) 70%, #18122a);
+  box-shadow: 0 -12px 40px rgba(0,0,0,.6), inset 0 0 0 2px #2a1d08, inset 0 0 0 4px rgba(243,220,148,.18);
+}
+#modal .sheet::before { left: 50%; right: auto; width: 46%; transform: translateX(-50%); top: 0; height: 3px; border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, transparent, var(--brass-hi), transparent); }
+/* Bouton fermer : gros boulon cuivré */
+#modal .close { top: 10px; right: 26px; width: 38px; height: 38px; font-size: 18px; font-weight: 800; color: #fff3d8; z-index: 2;
+  background: radial-gradient(circle at 40% 35%, #ff9a6a, #c8452a 55%, #6a1a0a); border: 3px solid var(--brass);
+  box-shadow: 0 3px 0 #2a1406, 0 0 0 2px #2a1d08, inset 0 2px 0 rgba(255,255,255,.35); text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+#modal .close:active { transform: translateY(2px); box-shadow: 0 1px 0 #2a1406, 0 0 0 2px #2a1d08; }
+
+/* Titre du panneau : ruban cuivré à bouts entaillés */
+#modal-body > h2 { display: table; margin: -6px auto 10px; padding: 7px 38px 8px; font-size: 19px; letter-spacing: 1px; text-transform: uppercase;
+  color: #fff4dc; text-shadow: 0 2px 0 var(--copper-lo), 0 0 6px rgba(0,0,0,.4);
+  background: linear-gradient(180deg, #f0a46a 0%, var(--copper-a) 30%, var(--copper-b) 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.25); }
+#modal-body > h2 + .desc { text-align: center; }
+h3 { color: var(--brass-hi); opacity: 1; text-transform: uppercase; letter-spacing: 1px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+h3::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, rgba(201,162,74,.6), transparent); }
+
+/* Cartes : plaques rivetées */
+.card { position: relative; border-radius: 14px; border: 2px solid #12101e;
+  background:
+    var(--rivet) 4px calc(100% - 4px) / 10px 10px no-repeat,
+    var(--rivet) calc(100% - 4px) calc(100% - 4px) / 10px 10px no-repeat,
+    repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #4a4166, #2b2442);
+  box-shadow: 0 4px 0 #0e0b18, 0 6px 12px rgba(0,0,0,.4), inset 0 0 0 1px rgba(243,220,148,.22), inset 0 2px 0 rgba(255,255,255,.1); }
+/* Menu Construire : ruban de titre en tête, vignette encadrée */
+.card.bld { padding: 0 10px 12px; }
+.card.bld .t { order: -1; margin: 0 -10px 8px; padding: 6px 8px; text-align: center; font-size: 14px; letter-spacing: .4px; color: #fff4dc; border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, #c87a48, var(--copper-b)); box-shadow: inset 0 -2px 0 rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.3);
+  text-shadow: 0 2px 0 var(--copper-lo); }
+.card .t { color: #fff4dc; }
+.card .sw { border-radius: 12px; }
+.card .sw3d { height: 116px; border: 3px solid #e9dcbc; outline: 2px solid #12101e; box-shadow: inset 0 0 18px rgba(0,0,0,.45); }
+.card .sw3d .cnt { position: absolute; right: 6px; bottom: 6px; min-width: 26px; height: 24px; padding: 0 7px; border-radius: 12px; display: grid; place-items: center;
+  font: 800 12px Fredoka, sans-serif; font-style: normal; color: #2a1d10; background: radial-gradient(circle at 40% 30%, #fff, #cfc6b0); border: 2px solid #3a2e1a; }
+.card .lock { background: rgba(120,30,20,.35); border-radius: 8px; padding: 3px 6px; font-size: 11px; }
+.card button { margin-top: auto; }
+.card.new { border-color: #ffd34d; }
+
+/* Boutons : massifs, bord sombre, tranche épaisse */
+.btn { position: relative; padding: 11px 16px 12px; border-radius: 12px; font-size: 14px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase;
+  border: 2px solid #12101e; color: #fff;
+  background: linear-gradient(180deg, #8a80b0 0%, #5e5488 45%, #463d6e 55%, #3a3260 100%);
+  box-shadow: 0 4px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.25); text-shadow: 0 2px 0 rgba(0,0,0,.45); }
+.btn.go { background: linear-gradient(180deg, #8af0b0 0%, #3cc277 45%, #26a05c 55%, #1a7e46 100%);
+  box-shadow: 0 4px 0 #0b3a20, inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.2), 0 0 12px rgba(62,232,154,.25); }
+.btn.warn { background: linear-gradient(180deg, #ffb27a 0%, var(--copper-a) 45%, #c4602e 55%, var(--copper-b) 100%); box-shadow: 0 4px 0 var(--copper-lo), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -3px 0 rgba(0,0,0,.2); }
+.btn.gem { background: linear-gradient(180deg, #d0b4ff 0%, #9466f0 45%, #7a4ad8 55%, #5a30b0 100%); box-shadow: 0 4px 0 #2a1460, inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.2); }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.25); }
+.btn:disabled { opacity: 1; filter: grayscale(.85) brightness(.7); }
+.btn.sm { padding: 6px 12px 7px; font-size: 12px; }
+
+/* Zones d'info : cuvettes creusées dans la tôle */
+.stat, .row, .quest, .workers, .sum, .q, .chest, .vip-list div, .gslot, .gear, .slot, .sqb, .duel .side, .expe-vs .side {
+  background: linear-gradient(180deg, rgba(0,0,0,.32), rgba(0,0,0,.18)); border: 1px solid rgba(243,220,148,.14);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.06); }
+.sqb.on { border: 2px solid #ffd34d; box-shadow: inset 0 2px 5px rgba(0,0,0,.4), 0 0 12px rgba(255,211,77,.45); }
+.chest.ready { border: 2px solid #ffd34d; }
+.stat b { color: #fff4dc; }
+.progress, .meter, .hpbar, .res .bar { background: #0e0b18; border: 1px solid rgba(243,220,148,.25); box-shadow: inset 0 2px 3px rgba(0,0,0,.7); }
+.progress b { background: linear-gradient(180deg, #a8ffc8, #3ee89a 50%, #1f9a5c); box-shadow: 0 0 8px rgba(62,232,154,.5); }
+
+/* Onglets : languettes de laiton */
+.tab { border-radius: 10px 10px 4px 4px; border: 2px solid #12101e; text-transform: uppercase; font-size: 12px; letter-spacing: .5px;
+  background: linear-gradient(180deg, #4a4166, #2b2442); box-shadow: 0 3px 0 #0e0b18, inset 0 1px 0 rgba(255,255,255,.15); }
+.tab.on { color: #2a1d08; background: linear-gradient(180deg, var(--brass-hi), var(--brass) 55%, #9a7428); box-shadow: 0 3px 0 var(--brass-lo), inset 0 1px 0 #fff6d0; text-shadow: 0 1px 0 rgba(255,255,255,.4); }
+
+/* HUD : ressources serties dans un cadre en laiton */
+.res, .chip { background: repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px), linear-gradient(180deg, rgba(64,56,96,.95), rgba(30,24,50,.95));
+  border: 2px solid var(--brass); box-shadow: 0 3px 0 rgba(0,0,0,.55), inset 0 0 0 1px #2a1d08, inset 0 2px 0 rgba(255,255,255,.12); }
+.res { border-radius: 10px; }
+.res.vip { border-color: #fff3c0; background: linear-gradient(180deg, #ffe7a0, #e8b040 55%, #b8801a); }
+.chip.alert { background: linear-gradient(180deg, #a8303e, #5a1420); border-color: #ff8a9a; }
+.chip.warnc { background: linear-gradient(180deg, #a8782a, #5a3c10); }
+.chip.event { background: linear-gradient(180deg, #2a7a90, #12404e); border-color: #7ae8f0; }
+.chip.quest { background: linear-gradient(180deg, #6a4a24, #3a2610); }
+
+/* Barre du bas : grosses plaques de métal façon panneau de commande */
+#hud-bottom { background: linear-gradient(180deg, rgba(30,24,50,.85), rgba(12,9,22,.95)); border: 2px solid var(--brass);
+  box-shadow: 0 -4px 18px rgba(0,0,0,.5), inset 0 0 0 1px #2a1d08; }
+#hud-bottom button { border: 3px solid #8a8098; outline: 2px solid #12101e; border-radius: 12px;
+  background:
+    var(--rivet) 2px 2px / 10px 10px no-repeat, var(--rivet) calc(100% - 2px) 2px / 10px 10px no-repeat,
+    var(--rivet) 2px calc(100% - 2px) / 10px 10px no-repeat, var(--rivet) calc(100% - 2px) calc(100% - 2px) / 10px 10px no-repeat,
+    linear-gradient(180deg, #6a5e94 0%, #4a4070 50%, #332a54 100%);
+  box-shadow: 0 4px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.25), inset 0 -4px 6px rgba(0,0,0,.35); }
+#hud-bottom button span { text-transform: uppercase; letter-spacing: .5px; font-weight: 800; }
+#hud-bottom button.primary { border-color: #f3c08a;
+  background:
+    var(--rivet) 2px 2px / 10px 10px no-repeat, var(--rivet) calc(100% - 2px) 2px / 10px 10px no-repeat,
+    var(--rivet) 2px calc(100% - 2px) / 10px 10px no-repeat, var(--rivet) calc(100% - 2px) calc(100% - 2px) / 10px 10px no-repeat,
+    linear-gradient(180deg, #f0a46a 0%, var(--copper-a) 45%, var(--copper-b) 100%);
+  box-shadow: 0 4px 0 var(--copper-lo), inset 0 2px 0 rgba(255,255,255,.4), inset 0 -4px 6px rgba(0,0,0,.3); }
+#hud-bottom .badge { border: 2px solid #fff; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+
+/* Boutons ronds (colonne de droite, réglages) : médaillons cerclés */
+.ev-btn { border: 3px solid var(--brass); outline: 2px solid #12101e;
+  background: radial-gradient(circle at 50% 35%, #5a4e84, #2b2442 70%); box-shadow: 0 4px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.2); }
+#btn-gear { outline: 2px solid #12101e; background: radial-gradient(circle at 50% 35%, #5a4e84, #2b2442 70%) !important; border-width: 3px !important; }
+
+/* Notification, bulle d'aide, barre de placement, combat */
+#toast { border: 2px solid var(--brass); background: linear-gradient(180deg, #3d3558, #1e1830); box-shadow: 0 4px 0 #0e0b18, 0 8px 20px rgba(0,0,0,.5); }
+#tuto-box { border: 3px solid var(--brass); background: repeating-linear-gradient(135deg, rgba(255,255,255,.022) 0 2px, transparent 2px 7px), linear-gradient(180deg, var(--plate-a), var(--plate-b));
+  box-shadow: 0 10px 40px rgba(0,0,0,.6), inset 0 0 0 2px #2a1d08; }
+#place-bar { border: 2px solid var(--brass); background: linear-gradient(180deg, #3d3558, #1e1830); }
+#place-bar button { border: 2px solid #12101e; box-shadow: 0 3px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.25); font-weight: 800; }
+#place-bar button.ok { background: linear-gradient(180deg, #8af0b0, #26a05c); }
+.troop { border: 2px solid var(--brass); background: linear-gradient(180deg, #4a4166, #2b2442); box-shadow: 0 4px 0 #0e0b18, inset 0 2px 0 rgba(255,255,255,.15); }
+#b-top, #b-right { border: 2px solid var(--brass); background: linear-gradient(180deg, rgba(61,53,88,.92), rgba(30,24,48,.92)); }
+
+@media (max-width: 600px) {
+  #modal-body > h2 { font-size: 16px; padding: 6px 28px 7px; max-width: calc(100% - 90px); }
+  .card .sw3d { height: 96px; }
+  .btn { padding: 10px 12px 11px; font-size: 13px; }
+  #hud-bottom button { border-width: 2px; }
+}

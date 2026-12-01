@@ -127,7 +127,7 @@ function openShop() {
       const nextLvl = LIMITS[type].findIndex(v => v > lim);
       const cost = costOf(type, 1), tm = timeOf(type, 1), full = n >= lim;
       const th = GL.ok && GL.buildThumb ? GL.buildThumb(type) : null;
-      h += `<div class="card ${type === 'caserne' && !countOf('caserne') ? 'new' : ''}"><div class="sw sw3d" style="background:radial-gradient(circle at 50% 60%, ${d.top}55, #1a1230 75%)">${th ? `<img src="${th}" alt="">` : ''}${type === 'caserne' && !countOf('caserne') ? '<em class="newtag">À construire !</em>' : ''}</div>
+      h += `<div class="card bld ${type === 'caserne' && !countOf('caserne') ? 'new' : ''}"><div class="sw sw3d" style="background:radial-gradient(circle at 50% 60%, ${d.top}55, #1a1230 75%)">${th ? `<img src="${th}" alt="">` : ''}${type === 'caserne' && !countOf('caserne') ? '<em class="newtag">À construire !</em>' : ''}<i class="cnt">${n}/${lim}</i></div>
         <span class="t">${d.name}</span><span class="dim">${d.desc}</span><span>${n} / ${lim}</span>
         <span>${resIco(d.res)} ${fmt(cost)} · ${tm ? fmtT(tm) : 'instantané'}</span>
         ${full ? `<span class="lock">${lim === 0 ? '🔒 Se débloque au Cœur niv. ' + (nextLvl + 1) : nextLvl >= 0 ? `Limite atteinte (${n}/${lim}) · un de plus au Cœur niv. ${nextLvl + 1}` : 'Maximum atteint'}</span>` : S.res[d.res] < cost ? `<span class="lock">Pas assez de ${RES[d.res].name.toLowerCase()}</span>` : ''}
