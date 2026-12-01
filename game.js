@@ -671,10 +671,11 @@ function collect(b) {
 
 /* ---------------- Modale générique ---------------- */
 let modalRender = null, modalActs = null, modalStatic = false;
-let modalHtml = '', modalPress = false;
+let modalHtml = '', modalPress = false, modalOpenedAt = 0;
 function openModal(render, acts = {}, opts = {}) {
   if (!modalRender) sfx('open');
   modalRender = render; modalActs = acts; modalStatic = !!opts.static; modalHtml = '';
+  modalOpenedAt = performance.now();
   $('#modal').classList.remove('hidden');
   refreshModal(true);
 }
@@ -703,7 +704,8 @@ $('#modal-body').addEventListener('click', e => {
 });
 $('#modal-body').addEventListener('input', e => { if (modalActs && modalActs.__input) modalActs.__input(e.target); });
 $('#modal-close').onclick = closeModal;
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+// sur téléphone, le « clic » qui suit le toucher ayant ouvert la fenêtre tombe sur le fond : on l'ignore
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && performance.now() - modalOpenedAt > 450) closeModal(); });
 const statBox = (lbl, val, next) => `<div class="stat">${lbl}<b>${val}</b>${next != null ? `<span class="nx">→ ${next}</span>` : ''}</div>`;
 
 let toastT = 0;
@@ -810,7 +812,7 @@ cv.addEventListener('pointermove', e => {
   }
   if (!drag) return;
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-  if (!drag.moved && Math.hypot(dx, dy) > 8) { drag.moved = true; hold = null; }
+  if (!drag.moved && Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 14 : 8)) { drag.moved = true; hold = null; }
   if (!drag.moved) return;
   if (drag.ghost && placing) {
     const g = screenToGrid(e.clientX, e.clientY), s = BUILD[placing.type].size;
@@ -843,7 +845,8 @@ function tap(sx, sy) {
   const b = buildingAt(S.b, sx, sy);
   if (!b) { const gg = screenToGrid(sx, sy), w = typeof wasteAt === 'function' && wasteAt(gg.x, gg.y); if (w) return openWaste(w); closeModal(); return; }
   const d = BUILD[b.type];
-  if (d.prod && b.lvl >= 1 && b.store >= Math.max(10, d.store(b.lvl) * 0.03) && collect(b)) return;
+  // une touche : on récolte ce qui est prêt ET on ouvre le menu du bâtiment (améliorer, etc.)
+  if (d.prod && b.lvl >= 1 && b.store >= Math.max(10, d.store(b.lvl) * 0.03)) collect(b);
   openBuilding(b);
 }
 $('#place-ok').onclick = confirmPlacing;

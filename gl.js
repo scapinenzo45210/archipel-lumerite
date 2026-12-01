@@ -784,90 +784,80 @@ const GL = { ok: false };
     if (islandG) { scene.remove(islandG); islandG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     const g = new THREE.Group(), n = B.hi - B.lo, c = (B.lo + B.hi) / 2;
     g.position.set(c, 0, c);
-    // plateau d'herbe
+    // ---- la base est posée sur la terre ferme : prairie entretenue au centre, campagne sauvage tout autour ----
+    const half = n / 2, rr = seeded(n * 13), F = 0.03; // F : la base est surélevée de 3 cm (bordure lisible)
     const gm = pbr('grassground', [0.3, 0.3], { k: [1.5, 2.1, 1.1], ns: 1.3 });
     const dirt = pbr('cliffside', [0.35, 0.35], { k: [1.6, 1.4, 1.25] });
     const top = mesh(boxGeo(n, 0.32, n), [dirt, dirt, gm, dirt, dirt, dirt], 0, -0.16, 0, false); top.receiveShadow = true; g.add(top);
-    // rebord herbeux arrondi
-    const lipM = mat('#5fae5f');
-    for (const [ax, sgn] of [['x', 1], ['z', 1], ['x', -1], ['z', -1]]) {
-      const lip = mesh(new THREE.CylinderGeometry(0.1, 0.1, n + 0.1, 8), lipM, ax === 'x' ? sgn * n / 2 : 0, -0.02, ax === 'z' ? sgn * n / 2 : 0, false);
-      if (ax === 'x') lip.rotation.x = Math.PI / 2; else lip.rotation.z = Math.PI / 2; g.add(lip);
+    // campagne : grand terrain plus sauvage (herbe plus sombre et plus sèche)
+    const SZ = 420, wild = pbr('grassground', [0.3, 0.3], { k: [1.05, 1.35, 0.68], ns: 1.4 });
+    const land = mesh(boxGeo(SZ, 0.4, SZ), wild, 0, -0.2 - F, 0, false); land.receiveShadow = true; g.add(land);
+    // bordure de pierres taillées autour de la zone constructible
+    const curbM = pbr('cliffside', [0.6, 0.6], { k: [1.9, 1.8, 1.75] });
+    for (const [x, z, w, d] of [[0, -half - 0.1, n + 0.4, 0.2], [0, half + 0.1, n + 0.4, 0.2], [-half - 0.1, 0, 0.2, n], [half + 0.1, 0, 0.2, n]]) {
+      const cb = mesh(boxGeo(w, 0.12, d), curbM, x, 0.02 - F, z, false); cb.receiveShadow = true; g.add(cb);
     }
-    // ---- dessous de l'île : masse rocheuse organique ----
-    // anneaux successifs : carré en haut (collé à l'herbe), de plus en plus rond et étroit vers le bas
-    const half = n / 2, depth = 4.5 + n * 0.45, LV = 22, M = 128, rr = seeded(n * 13);
-    const prof = t => 1 - Math.pow(t, 1.6) * 0.92;
-    const pexp = t => 40 - 37 * Math.min(1, t * 1.4);
-    const sn = (a, t) => Math.sin(a * 5 + t * 7) * 0.5 + Math.sin(a * 11 - t * 13 + 1) * 0.3 + Math.sin(a * 23 + t * 29 + 2) * 0.2;
-    const surf = (a, t) => {
-      const p = pexp(t), c = Math.cos(a), s = Math.sin(a);
-      const r0 = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), -1 / p);
-      const r = half * r0 * prof(t) * (1 + (t > 0.04 ? sn(a, t) * 0.07 * Math.min(1, t * 6) : 0)) + (t < 0.04 ? 0.04 : 0);
-      return [c * r, s * r];
-    };
-    const yAt = t => -0.26 - t * depth - (t > 0.6 ? Math.pow((t - 0.6) / 0.4, 2) * depth * 0.15 : 0);
-    const pos = [], cols = [], idx = [];
-    const cSoil = new THREE.Color('#8a7060'), cTop = new THREE.Color('#c8b8c0'), cBot = new THREE.Color('#3a3040'), cWarm = new THREE.Color('#ffb084'), cMoss = new THREE.Color('#5a8a4a');
-    for (let l = 0; l <= LV; l++) {
-      const t = Math.pow(l / LV, 1.25);
-      for (let m = 0; m < M; m++) {
-        const a = m / M * Math.PI * 2, [x, z] = surf(a, t), y = yAt(t);
-        pos.push(x, y, z);
-        let c;
-        if (t < 0.035) c = cSoil.clone();
-        else {
-          c = cTop.clone().lerp(cBot, Math.min(1, Math.pow(t, 0.8)));
-          const band = Math.sin(t * 38 + sn(a, 0.3) * 1.5) * 0.5 + 0.5; c.multiplyScalar(0.88 + band * 0.22); // strates
-          const lit = Math.max(0, Math.cos(a - Math.PI * 0.75)); c.lerp(cWarm, lit * 0.22 * (1 - t));        // face au couchant
-          if (t < 0.12 && rr() < 0.5) c.lerp(cMoss, 0.35);                                                      // mousse sous le bord
-        }
-        cols.push(c.r, c.g, c.b);
+    // chemin de terre qui part de la base vers l'extérieur (vers la carte du monde)
+    const roadM = pbr('dryground', [0.5, 0.5], { k: [1.7, 1.45, 1.2] });
+    { const rd = mesh(boxGeo(60, 0.05, 1.6), roadM, half + 30.2, -F, 1.5, false); rd.receiveShadow = true; g.add(rd); }
+    { const rd = mesh(boxGeo(1.6, 0.05, 60), roadM, -1.5, -F, half + 30.2, false); rd.receiveShadow = true; g.add(rd); }
+    const onRoad = (x, z) => (Math.abs(z - 1.5) < 1.6 && x > half) || (Math.abs(x + 1.5) < 1.6 && z > half);
+    // forêt, rochers, ruines et affleurements de Lumérite autour de la base (fusionnés : quelques appels de dessin)
+    const wg = new THREE.Group(); g.add(wg);
+    const LEAFW = ['#3f7a42', '#4a8a4a', '#35693c', '#557f3e', '#6a8a3a'], PINEW = ['#2f5e3a', '#36693f', '#2a5434'];
+    const trunk = mat('#5a3e26'), trunk2 = mat('#4a3220'), rockM = mat('#8a8494', { flat: true }), rockM2 = mat('#6e6878', { flat: true });
+    const place = (minD, maxD) => {
+      for (let k = 0; k < 20; k++) {
+        const a = rr() * Math.PI * 2, d = half + minD + Math.pow(rr(), 0.8) * (maxD - minD);
+        // distance « carrée » : on part du bord du carré constructible
+        const c0 = Math.cos(a), s0 = Math.sin(a), m = Math.max(Math.abs(c0), Math.abs(s0));
+        const x = c0 / m * d + (rr() - 0.5) * 3, z = s0 / m * d + (rr() - 0.5) * 3;
+        if (Math.max(Math.abs(x), Math.abs(z)) < half + minD || onRoad(x, z)) continue;
+        return [x, z];
       }
+      return null;
+    };
+    const addPine = (x, z, s) => {
+      wg.add(mesh(new THREE.CylinderGeometry(0.06 * s, 0.09 * s, 0.4 * s, 6), trunk2, x, 0.2 * s - F, z, false));
+      for (let i = 0; i < 4; i++) { const cn = mesh(new THREE.ConeGeometry((0.62 - i * 0.12) * s, (0.75 - i * 0.08) * s, 7), mat(PINEW[Math.floor(rr() * 3)], { flat: true }), x, (0.55 + i * 0.36) * s - F, z, false); cn.rotation.y = rr() * 3; wg.add(cn); }
+    };
+    const addTree = (x, z, s) => {
+      wg.add(mesh(new THREE.CylinderGeometry(0.07 * s, 0.11 * s, 0.7 * s, 6), trunk, x, 0.35 * s - F, z, false));
+      for (const [dx, dy, dz, r] of [[0, 1.0, 0, 0.5], [-0.28, 0.82, 0.14, 0.36], [0.25, 0.85, -0.12, 0.38], [0.05, 1.32, 0.04, 0.34]]) {
+        const sp = mesh(new THREE.IcosahedronGeometry(r * s, 1), mat(LEAFW[Math.floor(rr() * LEAFW.length)], { flat: true }), x + dx * s, dy * s - F, z + dz * s, false); sp.scale.y = 0.85; wg.add(sp);
+      }
+    };
+    const addRock = (x, z, s) => { const rk = mesh(rockGeo(0.5 * s, Math.floor(rr() * 999)), rr() < 0.5 ? rockM : rockM2, x, 0.05 - F, z, false); rk.rotation.y = rr() * 6; wg.add(rk); };
+    // lisière dense puis forêt profonde
+    for (let i = 0; i < 160; i++) { const p = place(1.2, 6); if (!p) continue; const s = 0.9 + rr() * 0.7; rr() < 0.55 ? addPine(p[0], p[1], s) : addTree(p[0], p[1], s); }
+    for (let i = 0; i < 420; i++) { const p = place(4, 46); if (!p) continue; const s = 1.1 + rr() * 1.1; rr() < 0.65 ? addPine(p[0], p[1], s) : addTree(p[0], p[1], s); }
+    for (let i = 0; i < 70; i++) { const p = place(0.8, 30); if (p) addRock(p[0], p[1], 0.5 + rr() * 1.4); }
+    // ruines de l'ancien monde : pans de murs effondrés
+    const ruinM = pbr('cliffside', [0.5, 0.5], { k: [1.5, 1.4, 1.45] });
+    for (let i = 0; i < 9; i++) {
+      const p = place(3, 22); if (!p) continue;
+      const len = 1.2 + rr() * 2.2, h = 0.5 + rr() * 1.2, w = mesh(boxGeo(len, h, 0.28), ruinM, p[0], h / 2 - F, p[1], false); w.rotation.y = rr() * 3; wg.add(w);
+      const b2 = mesh(boxGeo(0.28, h * 0.6, 0.9 + rr()), ruinM, p[0] + Math.cos(w.rotation.y) * len / 2, h * 0.3 - F, p[1] - Math.sin(w.rotation.y) * len / 2, false); b2.rotation.y = w.rotation.y; wg.add(b2);
+      for (let k = 0; k < 3; k++) addRock(p[0] + (rr() - 0.5) * 2, p[1] + (rr() - 0.5) * 2, 0.35 + rr() * 0.4);
     }
-    const tip = pos.length / 3; pos.push(0, yAt(1) - depth * 0.08, 0); cols.push(cBot.r, cBot.g, cBot.b);
-    for (let l = 0; l < LV; l++) for (let m = 0; m < M; m++) {
-      const A = l * M + m, C = l * M + (m + 1) % M, B = (l + 1) * M + m, D = (l + 1) * M + (m + 1) % M;
-      idx.push(A, C, B, C, D, B);
+    mergeStatic(wg);
+    // affleurements de Lumérite et flaques irradiées (lumineux, non fusionnés)
+    for (let i = 0; i < 14; i++) {
+      const p = place(1.5, 26); if (!p) continue;
+      const cg = new THREE.Group(); cg.position.set(p[0], -F, p[1]); g.add(cg);
+      const s = 0.8 + rr() * 0.9;
+      crystal(cg, 0.55 * s, 0.12 * s, 0, 0, 0, (rr() - 0.5) * 0.5); crystal(cg, 0.38 * s, 0.09 * s, 0.18, 0, 0.08, 0.5); crystal(cg, 0.3 * s, 0.08 * s, -0.15, 0, -0.05, -0.5);
+      const sp = glowSprite(0x60ff90, 1.8 * s, 0.45); sp.position.y = 0.3; cg.add(sp);
     }
-    for (let m = 0; m < M; m++) idx.push(LV * M + m, LV * M + (m + 1) % M, tip);
-    const ug = new THREE.BufferGeometry();
-    ug.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ug.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    ug.setIndex(idx); ug.computeVertexNormals();
-    { const uvs = [], pp = ug.attributes.position; for (let i = 0; i < pp.count; i++) { const a = Math.atan2(pp.getZ(i), pp.getX(i)); uvs.push(a / Math.PI * n * 0.5, pp.getY(i) * 0.4); } ug.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); }
-    const cm = pbr('cliffside', [1, 1], { ns: 1.6, k: [1.7, 1.55, 1.6] });
-    g.add(mesh(ug, cm, 0, 0, 0, false));
-    // stalactites rocheuses sous l'île
-    for (let i = 0; i < 10 + n; i++) {
-      const a = rr() * Math.PI * 2, t = 0.45 + rr() * 0.5, [x, z] = surf(a, t), k = 0.55 + rr() * 0.35, len = 0.6 + rr() * 2.2;
-      const st = mesh(new THREE.ConeGeometry(0.25 + rr() * 0.4, len, 6), new THREE.MeshStandardMaterial({ color: new THREE.Color().lerpColors(cTop, cBot, t), roughness: 0.9, flatShading: true }), x * k, yAt(t) - len / 2 + 0.2, z * k, false);
-      st.rotation.x = Math.PI; g.add(st);
+    const puddleM = new THREE.MeshBasicMaterial({ color: 0x5aff7a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, map: TEX.glow });
+    for (let i = 0; i < 8; i++) { const p = place(2, 24); if (!p) continue; const pd = mesh(new THREE.PlaneGeometry(1.6 + rr() * 2, 1.2 + rr() * 1.4), puddleM, p[0], 0.01 - F, p[1], false); pd.rotation.x = -Math.PI / 2; pd.rotation.z = rr() * 3; g.add(pd); }
+    // collines au loin
+    const hillM = pbr('grassground', [0.15, 0.15], { k: [0.9, 1.15, 0.6], ns: 1.6 });
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 + rr() * 0.4, d = half + 42 + rr() * 30, s = 8 + rr() * 10;
+      const hl = mesh(rockGeo(s, 500 + i, 0.35), hillM, Math.cos(a) * d, -1.5 - F, Math.sin(a) * d, false); hl.scale.y = 0.55 + rr() * 0.4; g.add(hl);
     }
-    // grappes de Lumérite incrustées
-    for (let i = 0; i < 14 + n; i++) {
-      const a = rr() * Math.PI * 2, t = 0.08 + rr() * 0.6, [x, z] = surf(a, t);
-      const cg = new THREE.Group(); cg.position.set(x * 0.98, yAt(t), z * 0.98);
-      cg.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); g.add(cg);
-      crystal(cg, 0.45 + rr() * 0.55, 0.11 + rr() * 0.08, 0, 0, 0); crystal(cg, 0.3 + rr() * 0.3, 0.08, 0.12, 0, 0.05, 0.5); crystal(cg, 0.25, 0.07, -0.1, 0, 0.03, -0.5);
-      const sp = glowSprite(0x60ff90, 1.6, 0.5); sp.position.y = 0.3; cg.add(sp);
-    }
-    // racines et lianes qui pendent du bord
-    for (let i = 0; i < n * 3; i++) {
-      const a = rr() * Math.PI * 2, [x, z] = surf(a, 0.02), len = 0.4 + rr() * 1.8, vine = rr() < 0.5;
-      const v = mesh(new THREE.CylinderGeometry(0.025, 0.008, len, 4), mat(vine ? '#4f8a4a' : '#6a4a30'), x * 1.0, -0.3 - len / 2, z * 1.0, false); g.add(v);
-      if (vine) for (let k = 1; k < 4; k++) sph(g, 0.05, mat('#6abf5a', { flat: true }), x, -0.3 - len * k / 4, z, 4);
-    }
-    // rochers flottants autour de l'île
-    const floats = [];
-    for (let i = 0; i < 6; i++) {
-      const a = rr() * Math.PI * 2, d = half * (1.15 + rr() * 0.5), s = 0.3 + rr() * 0.6;
-      const fg = new THREE.Group(); fg.position.set(Math.cos(a) * d, -1.5 - rr() * 4, Math.sin(a) * d); g.add(fg);
-      const rk = mesh(new THREE.DodecahedronGeometry(s, 0), new THREE.MeshStandardMaterial({ color: '#9a82b0', roughness: 0.9, flatShading: true }), 0, 0, 0, false); rk.scale.y = 1.4; fg.add(rk);
-      const gt = mesh(new THREE.CylinderGeometry(s * 0.9, s * 0.8, 0.12, 7), mat('#6cb262', { flat: true }), 0, s * 1.3, 0, false); fg.add(gt);
-      if (rr() < 0.5) crystal(fg, s * 0.9, s * 0.2, 0, s * 1.35, 0);
-      floats.push([fg, fg.position.y, rr() * 6]);
-    }
-    g.userData.anim = [t => { for (const [fg, y0, ph] of floats) { fg.position.y = y0 + Math.sin(t * 0.8 + ph) * 0.15; fg.rotation.y = t * 0.1 + ph; } }];
+    g.userData.anim = [];
     scene.add(g); islandG = g;
     // ombres : la caméra d'ombre couvre l'île
     const sc = sun.shadow.camera; sc.left = -n * 0.85; sc.right = n * 0.85; sc.top = n * 0.85; sc.bottom = -n * 0.85; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix();
@@ -875,6 +865,34 @@ const GL = { ok: false };
     fill.target.position.set(c, 0, c); fill.position.set(c + 20, 10, c - 12);
     // chemins + décor à régénérer
     groundKey = ''; propsKey = '';
+  }
+
+  /* ---------- brume radioactive verte autour de la base : elle recule quand la base s'agrandit ---------- */
+  let mistG = null, mistHalf = -1;
+  const MU = { uHalf: { value: 9 }, uT: { value: 0 }, uC: { value: new THREE.Vector2() } };
+  const MIST_VS = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
+  const MIST_FS = `uniform float uHalf, uT, uOp; uniform vec2 uC; varying vec3 vW;
+    float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
+    void main(){
+      vec2 q = vW.xz - uC; float d = max(abs(q.x), abs(q.y));
+      float k = smoothstep(uHalf + 0.4, uHalf + 7.0, d), far = smoothstep(uHalf + 8.0, uHalf + 50.0, d);
+      vec2 p = vW.xz * 0.11 + vW.y * 3.1;
+      float m = nz(p + vec2(uT * 0.06, uT * 0.035)) * 0.6 + nz(p * 2.3 - vec2(uT * 0.09, -uT * 0.05)) * 0.4;
+      float a = k * (0.22 + 0.55 * m) * uOp + far * 0.3;
+      vec3 col = mix(vec3(0.08, 0.32, 0.12), vec3(0.36, 1.0, 0.42), m * 0.75 + 0.1);
+      gl_FragColor = vec4(col, clamp(a, 0.0, 0.9));
+    }`;
+  function buildMist() {
+    mistG = new THREE.Group();
+    [[0.12, 0.75], [0.6, 0.6], [1.3, 0.45], [2.2, 0.35], [3.4, 0.25]].forEach(([y, op], i) => {
+      const m = new THREE.ShaderMaterial({ vertexShader: MIST_VS, fragmentShader: MIST_FS, transparent: true, depthWrite: false, fog: false,
+        uniforms: { uHalf: MU.uHalf, uT: MU.uT, uC: MU.uC, uOp: { value: op } } });
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), m); pl.rotation.x = -Math.PI / 2; pl.position.y = y; pl.renderOrder = 6 + i;
+      mistG.add(pl);
+    });
+    scene.add(mistG);
   }
 
   /* ---------- sol : chemins et place du Cœur (texture dessinée dessus) ---------- */
@@ -1576,13 +1594,17 @@ const GL = { ok: false };
     if (ik !== islandKey) {
       const grew = !firstIsland && !battle && islandKey.endsWith(':h') && (B.hi - B.lo) > (+islandKey.split(':')[1] - +islandKey.split(':')[0]);
       buildIsland3D(B); islandKey = ik; firstIsland = false;
-      if (grew) { toast("L'île s'agrandit ! De nouvelles terres sont constructibles.", 3000); addFx({ type: 'spark', x: B.hi - 2, y: B.hi - 2 }); }
+      if (grew) { toast("Ta base s'agrandit ! La brume radioactive recule, de nouvelles terres sont constructibles.", 3000); addFx({ type: 'spark', x: B.hi - 2, y: B.hi - 2 }); }
     }
     const lk = list.map(b => b.type + b.x + ',' + b.y + (b.dead ? 'd' : '')).join(';') + ik;
     if (lk !== groundKey) { buildGround(list, B); groundKey = lk; }
     if (lk !== propsKey) { buildProps(list, B); propsKey = lk; }
     const ghost = !battle && placing ? { id: -1, type: placing.type, x: placing.x, y: placing.y, lvl: 1, upg: null, ang: 0.6, w: 1 } : null;
     if (islandG && islandG.userData.anim) for (const f of islandG.userData.anim) f(t);
+    // la brume suit le périmètre de la base et recule doucement quand il s'agrandit
+    if (!mistG) buildMist();
+    { const tgt = (B.hi - B.lo) / 2, c = (B.lo + B.hi) / 2; mistHalf = mistHalf < 0 || battle ? tgt : mistHalf + (tgt - mistHalf) * Math.min(1, dt * 0.6);
+      MU.uHalf.value = mistHalf; MU.uT.value = t; MU.uC.value.set(c, c); mistG.position.set(c, 0, c); }
     syncBuildings(list, t, ghost, placing ? placing.moveId : null);
     syncWaste(battle ? [] : (S.waste || []), t);
     // champ et lumière du Cœur
