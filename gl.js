@@ -1203,31 +1203,40 @@ const GL = { ok: false };
     const A = (typeof HERO_ART !== 'undefined' && HERO_ART[id]) || { skin: '#ffd9b8', hair: '#3a2418', hs: 'short', coat: (HEROES[id] || {}).color || '#888', coat2: '#333', armor: '#9aa0ac', weapon: 'saber', jaw: 0.5 };
     const L = HERO_LOOK[id] || { s: 1 }, j = A.jaw || 0, wide = 1 + j * 0.12;
     const g = new THREE.Group(), sk = mat(A.skin), coat = mat(A.coat, { rough: 0.8 }), coat2 = mat(A.coat2 || shade(A.coat, 0.5)), arm = mat(A.armor, { metal: 0.75, rough: 0.35 }), hair = mat(A.hair, { rough: 0.7 });
-    const boots = mat('#2e1e16', { rough: 0.6 });
+    const boots = mat('#2e1e16', { rough: 0.6 }), glove = mat('#4a3020', { rough: 0.7 }), leather = mat('#5a3a22', { rough: 0.75 });
+    const furM = mat(A.fur || '#ece2d2', { rough: 1 });
+    // anneau de fourrure bosselé (col, revers de bottes)
+    const furRing = (par, y, r, k, n = 12, z = 0) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = mesh(new THREE.SphereGeometry(k * (0.85 + (i % 3) * 0.12), 8, 6), furM, Math.cos(a) * r, y + (i % 2) * k * 0.25, z + Math.sin(a) * r * 0.85); par.add(b); } };
     // jambes
-    const leg = x => { const pv = new THREE.Group(); pv.position.set(x, 0.5, 0); pv.add(mesh(new THREE.CylinderGeometry(0.058, 0.044, 0.44, 8), coat2, 0, -0.22, 0)); pv.add(mesh(boxGeo(0.1, 0.12, 0.17), boots, 0, -0.44, 0.025)); pv.add(mesh(boxGeo(0.105, 0.05, 0.11), arm, 0, -0.2, 0.02)); g.add(pv); return pv; };
+    const leg = x => { const pv = new THREE.Group(); pv.position.set(x, 0.5, 0); pv.add(mesh(new THREE.CylinderGeometry(0.058, 0.044, 0.44, 8), coat2, 0, -0.22, 0)); pv.add(mesh(new THREE.CylinderGeometry(0.07, 0.074, 0.17, 12), boots, 0, -0.37, 0)); const toe = mesh(new THREE.SphereGeometry(0.075, 12, 8), boots, 0, -0.45, 0.04); toe.scale.set(1, 0.55, 1.4); pv.add(toe); furRing(pv, -0.28, 0.068, 0.03, 10); pv.add(mesh(boxGeo(0.105, 0.05, 0.11), arm, 0, -0.16, 0.02)); g.add(pv); return pv; };
     const lL = leg(-0.075 * wide), lR = leg(0.075 * wide);
     g.add(mesh(boxGeo(0.25 * wide, 0.1, 0.16), coat2, 0, 0.47, 0));
+    { const skirt = mesh(new THREE.CylinderGeometry(0.15 * wide, 0.205 * wide, 0.25, 16, 1, true), new THREE.MeshStandardMaterial({ color: A.coat, roughness: 0.8, side: THREE.DoubleSide }), 0, 0.41, 0); skirt.scale.z = 0.78; g.add(skirt);
+      const hem = mesh(new THREE.TorusGeometry(0.205 * wide, 0.012, 6, 24), coat2, 0, 0.29, 0); hem.rotation.x = Math.PI / 2; hem.scale.y = 0.78; g.add(hem); }
     // torse, plastron, ceinture
     const torso = mesh(new THREE.CylinderGeometry(0.165 * wide, 0.125 * wide, 0.32, 10), coat, 0, 0.68, 0); torso.scale.z = 0.72; g.add(torso);
     g.add(mesh(boxGeo(0.23 * wide, 0.19, 0.05), arm, 0, 0.62, 0.085));
     g.add(mesh(new THREE.OctahedronGeometry(0.03), mat('#7af0a0', { em: '#3af07a', ei: 2.2 }), 0, 0.73, 0.115, false));
     g.add(mesh(new THREE.CylinderGeometry(0.132 * wide, 0.132 * wide, 0.04, 12), mat('#4a2a18'), 0, 0.53, 0)).children;
     g.add(mesh(boxGeo(0.05, 0.04, 0.02), mat('#e8c060', { metal: 0.85, rough: 0.3 }), 0, 0.53, 0.1));
-    if (A.fur) { const f = mesh(new THREE.TorusGeometry(0.11, 0.045, 6, 14), mat(A.fur, { rough: 1 }), 0, 0.84, 0, true); f.rotation.x = Math.PI / 2; g.add(f); }
+    for (const sd of [-1, 1]) { g.add(mesh(boxGeo(0.06, 0.075, 0.045), leather, sd * 0.125 * wide, 0.5, 0.075)); g.add(mesh(boxGeo(0.064, 0.02, 0.05), mat('#3a2414'), sd * 0.125 * wide, 0.535, 0.075)); }
+    // bandoulière et col de fourrure
+    { const st = mesh(boxGeo(0.035, 0.36, 0.012), leather, 0, 0.68, 0.098); st.rotation.z = 0.62; g.add(st); }
+    furRing(g, 0.845, 0.115 * wide, 0.05, 14);
     // épaulières
     for (const sd of [-1, 1]) { const pa = mesh(new THREE.SphereGeometry(0.085, 12, 8), arm, sd * 0.19 * wide, 0.83, 0); pa.scale.set(1.15, 0.72, 1); g.add(pa); }
     // cape
     if (A.cape) { const cp = mesh(boxGeo(0.34 * wide, 0.62, 0.018), mat(A.cape, { rough: 0.9 }), 0, 0.5, -0.11); cp.rotation.x = 0.1; g.add(cp); }
     // bras
-    const armF = (x, front) => { const pv = new THREE.Group(); pv.position.set(x, 0.81, 0); pv.add(mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.38, 8), coat, 0, -0.19, 0)); pv.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), arm, 0, -0.29, 0)); pv.add(mesh(new THREE.SphereGeometry(0.042, 8, 6), sk, 0, -0.41, 0)); g.add(pv); return pv; };
+    const armF = (x, front) => { const pv = new THREE.Group(); pv.position.set(x, 0.81, 0); pv.add(mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.38, 8), coat, 0, -0.19, 0)); pv.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), arm, 0, -0.29, 0)); const gv = mesh(new THREE.SphereGeometry(0.056, 10, 8), glove, 0, -0.415, 0); gv.scale.set(1, 1.1, 0.9); pv.add(gv); pv.add(mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.06, 10), glove, 0, -0.355, 0)); g.add(pv); return pv; };
     const aL = armF(-0.215 * wide), aR = armF(0.215 * wide);
     // cou et tête
     g.add(mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.08, 8), sk, 0, 0.88, 0));
-    const head = new THREE.Group(); head.position.y = 0.975; g.add(head);
+    const head = new THREE.Group(); head.position.y = 0.995; head.scale.setScalar(1.22); g.add(head);
     const hd = mesh(new THREE.SphereGeometry(0.083, 16, 12), sk); hd.scale.set(0.92, 1.08, 0.98); head.add(hd);
     if (j > 0.5) head.add(mesh(boxGeo(0.11, 0.05, 0.08), sk, 0, -0.06, 0.03));
-    for (const x of [-0.029, 0.029]) { head.add(mesh(new THREE.SphereGeometry(0.011, 6, 5), mat('#140c0a'), x, 0.012, 0.075, false)); head.add(mesh(boxGeo(0.032, 0.008, 0.01), mat(A.brow || A.hair), x, 0.034, 0.075, false)); }
+    head.add(mesh(boxGeo(0.03, 0.007, 0.008), mat(A.lip || '#8a4a3a'), 0, -0.04, 0.077, false));
+    for (const x of [-0.029, 0.029]) { head.add(mesh(new THREE.SphereGeometry(0.0165, 10, 8), mat('#f8f4ee'), x, 0.012, 0.069, false)); head.add(mesh(new THREE.SphereGeometry(0.0105, 10, 8), mat(A.eye || '#4a3020'), x, 0.012, 0.0805, false)); head.add(mesh(new THREE.SphereGeometry(0.0055, 6, 5), mat('#0a0606'), x, 0.012, 0.089, false)); head.add(mesh(boxGeo(0.032, 0.008, 0.01), mat(A.brow || A.hair), x, 0.034, 0.075, false)); }
     head.add(mesh(new THREE.ConeGeometry(0.012, 0.03, 4), sk, 0, -0.005, 0.085, false)).children;
     // coiffure
     const cap = (phi = 0.55) => { const c = mesh(new THREE.SphereGeometry(0.089, 16, 10, 0, Math.PI * 2, 0, Math.PI * phi), hair, 0, 0.012, -0.006); c.rotation.x = -0.28; head.add(c); return c; };
@@ -1297,6 +1306,23 @@ const GL = { ok: false };
       fulls[key] = PR.domElement.toDataURL('image/png');
       pScene.remove(h);
       return fulls[key];
+    } catch (e) { return null; }
+  };
+  // grand rendu du héros pour sa fiche (en pied, pose de garde, haute définition)
+  const bigs = {};
+  GL.heroBig = id => {
+    if (bigs[id]) return bigs[id];
+    try {
+      if (!PR) GL.heroPortrait(id);
+      const h = makeHero(id); h.rotation.y = -0.42; pScene.add(h);
+      const u = h.userData; u.aR.rotation.x = -0.55; u.aR.rotation.z = 0.35; u.aL.rotation.z = -0.18; u.aL.rotation.x = 0.15; if (u.lL) { u.lL.rotation.x = 0.12; u.lR.rotation.x = -0.12; }
+      PR.setSize(420, 560, false); pCam.aspect = 420 / 560; pCam.updateProjectionMatrix();
+      pCam.position.set(0.28, 0.78, 2.35); pCam.lookAt(0, 0.64, 0);
+      PR.render(pScene, pCam);
+      bigs[id] = PR.domElement.toDataURL('image/png');
+      PR.setSize(192, 192, false); pCam.aspect = 1; pCam.updateProjectionMatrix();
+      pScene.remove(h);
+      return bigs[id];
     } catch (e) { return null; }
   };
   // aperçus 3D des bâtiments pour le menu Construire

@@ -333,7 +333,7 @@ function openHeroes(tab) {
     let h = `<h2>Héros</h2><div class="tabs">
       <button class="tab ${heroTab === 'list' ? 'on' : ''}" data-act="tab:list">Mes héros</button>
       <button class="tab ${heroTab === 'recruit' ? 'on' : ''}" data-act="tab:recruit">Recrutement</button></div>`;
-    if (heroTab === 'detail' && heroSel) return h + heroDetail(heroSel);
+    if (heroTab === 'detail' && heroSel) return heroDetail(heroSel);
     if (heroTab === 'recruit') {
       const ok = levelOf('phare') >= 1;
       h += `<p class="desc">Le Phare des héros attire les aventuriers de l'Archipel. Un héros en double donne des fragments pour monter ses étoiles. Un héros Épique ou mieux est garanti au moins tous les 10 recrutements (${10 - S.pity} restants).</p>
@@ -349,18 +349,24 @@ function openHeroes(tab) {
     h += `<p class="desc">Escouades ouvertes : ${squadsOpen()}/${S.pack5 ? 5 : 4} (une par Caserne d'escouade) · active : n°${S.sqActive + 1}. Niveau max : ${heroCap()} (Phare niv. ${levelOf('phare')}). Manuels : ${itemIco('manuel')} ${S.items.manuel || 0}</p>`;
     h += `<div class="squad-bar">${[0, 1, 2, 3, 4].map(i => i < squadsOpen()
       ? `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`
-      : `<div class="sqb lock"><b>Escouade ${i + 1}</b><span>🔒 ${i === 4 ? 'Pack Escouade (bientôt)' : `Caserne n°${i + 1} (Cœur niv. ${[1, 4, 9, 16][i]})`}</span></div>`).join('')}</div><div class="cards heroes">`;
+      : `<div class="sqb lock"><b>Escouade ${i + 1}</b><span>🔒 ${i === 4 ? 'Pack Escouade (bientôt)' : `Caserne n°${i + 1} (Cœur niv. ${[1, 4, 9, 16][i]})`}</span></div>`).join('')}</div><div class="hgrid">`;
     const ids = Object.keys(HEROES).sort((a, b) => (S.heroes[b] ? 1 : 0) - (S.heroes[a] ? 1 : 0) || 'LERC'.indexOf(HEROES[a].r) - 'LERC'.indexOf(HEROES[b].r));
+    const CLS_IC = { assaut: '⚔', garde: '🛡', eclaireur: '🏹' };
     for (const id of ids) {
-      const H = HEROES[id], o = S.heroes[id];
-      h += `<div class="card hero ${o ? '' : 'locked'}" data-act="${o ? 'sel:' + id : ''}" style="border-color:${RARITY[H.r].color}">
-        ${heroAvatar(id)}<span class="t">${H.name}</span><span style="color:${RARITY[H.r].color}">${RARITY[H.r].name} · ${CLASSES[H.cls]}</span>
-        ${o ? `<span>Niv. ${o.lvl} · ${starsTxt(o.stars)}</span><span>⚡ ${heroPower(id)}${squadOf(id) >= 0 ? ` · <b class="ok">Escouade ${squadOf(id) + 1}</b>` : ''}</span>` : '<span class="dim">Pas encore recruté</span>'}</div>`;
+      const H = HEROES[id], o = S.heroes[id], need = o ? (o.stars >= 5 ? 0 : starNeed(o.stars)) : 10, sh = o ? o.shards : 0;
+      h += `<div class="hc r${H.r} ${o ? '' : 'locked'}" data-act="${o ? 'sel:' + id : ''}">
+        <img src="${heroPortraitURL(id)}" alt=""><span class="hc-cls" title="${CLASSES[H.cls]}">${CLS_IC[H.cls] || '⚔'}</span>
+        ${o ? `<span class="hc-lv">${o.lvl}</span>` : ''}${squadOf(id) >= 0 ? `<span class="hc-sq">${squadOf(id) + 1}</span>` : ''}
+        <span class="hc-name">${H.name.split(' ')[0]}</span>
+        <span class="hc-bar"><b style="width:${need ? Math.min(100, sh / need * 100) : 100}%"></b><i>${need ? `${sh}/${need}` : 'MAX'}</i></span></div>`;
     }
+    h += '</div><div class="actions center-row"><button class="btn gem big" data-act="tab:recruit">Recruter un héros</button>';
     return h + '</div>';
   }, {
     tab: t => { heroTab = t; },
     sel: id => { heroSel = id; heroTab = 'detail'; },
+    hnav: d => { const own = Object.keys(HEROES).filter(x => S.heroes[x]); heroSel = own[(own.indexOf(heroSel) + +d + own.length) % own.length]; },
+    hsub: k => { heroSub = k; },
     pull: n => recruit(+n),
     xp: n => useManuals(heroSel, n === 'max' ? 999 : +n),
     star: () => {
@@ -379,23 +385,30 @@ function openHeroes(tab) {
     gslot: s => gearActs(heroSel).gslot(s), gequip: x => gearActs(heroSel).gequip(x), gunequip: () => gearActs(heroSel).gunequip(),
   });
 }
+const RSHORT = { L: 'LÉGENDE', E: 'ÉPIQUE', R: 'RARE', C: 'COMMUN' };
+let heroSub = 'stats';
 function heroDetail(id) {
-  const H = HEROES[id], o = S.heroes[id], s = heroStats(id), cap = heroCap();
-  const sk = H.skill;
-  return `<div class="hero-head">${heroAvatar(id, 84)}<div><h2>${H.name}</h2>
-      <span style="color:${RARITY[H.r].color}">${RARITY[H.r].name} · ${CLASSES[H.cls]}</span><br>${starsTxt(o.stars)}</div></div>
-    <p class="desc"><i>${H.lore}</i></p>
-    <div class="stats">${statBox('Niveau', `${o.lvl} / ${cap}`)}${statBox('Expérience', o.lvl >= cap ? 'max' : `${o.xp} / ${xpNeed(o.lvl)}`)}
-    ${statBox('PV', fmt(s.hp))}${statBox('Attaque', fmt(s.atk))}${statBox('Portée', H.range > 1.5 ? 'Distance' : 'Mêlée')}
-    ${statBox('Talent', `${SKILLS[sk.k]} +${Math.round(sk.v * o.stars * 100)} %`, o.stars < 5 ? `+${Math.round(sk.v * (o.stars + 1) * 100)} % à ${o.stars + 1}★` : null)}
-    ${statBox('Fragments', `${o.shards} / ${o.stars >= 5 ? '—' : starNeed(o.stars)}`)}${statBox('Puissance', '⚡ ' + heroPower(id))}</div>
-    <div class="actions">
-      <button class="btn go" data-act="xp:1" ${!S.items.manuel || o.lvl >= cap ? 'disabled' : ''}>Manuel ×1 (${S.items.manuel || 0})</button>
-      <button class="btn go" data-act="xp:max" ${!S.items.manuel || o.lvl >= cap ? 'disabled' : ''}>Utiliser tout</button>
-      <button class="btn gem" data-act="star" ${o.stars >= 5 || o.shards < starNeed(o.stars) ? 'disabled' : ''}>Éveiller ★</button>
-      <button class="btn ${squadOf(id) >= 0 ? 'warn' : ''}" data-act="squad">${squadOf(id) >= 0 ? `Retirer de l'escouade ${squadOf(id) + 1}` : `Ajouter à l'escouade ${S.sqActive + 1}`}</button>
-      <button class="btn" data-act="tab:list">← Retour</button>
-    </div>${heroGearHtml(id)}`;
+  const H = HEROES[id], o = S.heroes[id], s = heroStats(id), cap = heroCap(), sk = H.skill;
+  const big = GL.ok && GL.heroBig ? GL.heroBig(id) : null, need = o.stars >= 5 ? 0 : starNeed(o.stars);
+  const canStar = o.stars < 5 && o.shards >= need, canXp = S.items.manuel > 0 && o.lvl < cap;
+  let h = `<div class="hd r${H.r}">
+    <div class="hd-top"><button class="hd-back" data-act="tab:list">‹</button><div class="hd-name"><b>${H.name}</b>
+      <div class="hd-tags"><span class="hd-tag">${CLASSES[H.cls]}</span><span class="hd-tag">${H.range > 1.5 ? 'Distance' : 'Mêlée'}</span></div></div></div>
+    <div class="hd-rar r${H.r}">${RSHORT[H.r]}</div>
+    <div class="hd-stage">${big ? `<img src="${big}" alt="">` : heroAvatar(id, 160)}
+      <button class="hd-nav l" data-act="hnav:-1">‹</button><button class="hd-nav r" data-act="hnav:1">›</button>
+      <div class="hd-pow">⚡ ${fmt(heroPower(id))}</div></div>
+    <div class="hd-lvl">Niv. <b>${o.lvl}</b> / ${cap} · ${starsTxt(o.stars)}</div>
+    <div class="hd-frag"><div class="hd-fico">${heroAvatar(id, 40)}</div><div class="hd-fbar"><b style="width:${o.stars >= 5 ? 100 : Math.min(100, o.shards / need * 100)}%"></b><span>${o.stars >= 5 ? 'Éveil maximum' : `${o.shards} / ${need}`}</span></div><button class="hd-plus" data-act="tab:recruit" title="Recruter">+</button></div>
+    <div class="hd-main">${canStar ? '<button class="btn gem big" data-act="star">Éveiller ★</button>' : `<button class="btn go big" data-act="xp:max" ${canXp ? '' : 'disabled'}>Améliorer <small>(${itemIco('manuel')} ${S.items.manuel || 0})</small></button>`}
+      <button class="btn ${squadOf(id) >= 0 ? 'warn' : ''}" data-act="squad">${squadOf(id) >= 0 ? `Escouade ${squadOf(id) + 1} ✓` : `+ Escouade ${S.sqActive + 1}`}</button></div>
+    <div class="hd-tabs"><button class="${heroSub === 'stats' ? 'on' : ''}" data-act="hsub:stats">Stats</button><button class="${heroSub === 'skill' ? 'on' : ''}" data-act="hsub:skill">Talent</button><button class="${heroSub === 'gear' ? 'on' : ''}" data-act="hsub:gear">Équipement</button></div>
+    <div class="hd-body">`;
+  if (heroSub === 'skill') h += `<p class="desc"><i>${H.lore}</i></p><div class="stats">${statBox('Talent', `${SKILLS[sk.k]} +${Math.round(sk.v * o.stars * 100)} %`, o.stars < 5 ? `+${Math.round(sk.v * (o.stars + 1) * 100)} % à ${o.stars + 1}★` : null)}${statBox('Éveil', `${o.stars} / 5 ★`)}</div><p class="desc">Les talents des héros de l'escouade active renforcent toute ton armée.</p>`;
+  else if (heroSub === 'gear') h += heroGearHtml(id);
+  else h += `<div class="stats">${statBox('PV', fmt(s.hp))}${statBox('Attaque', fmt(s.atk))}${statBox('Expérience', o.lvl >= cap ? 'max' : `${o.xp} / ${xpNeed(o.lvl)}`)}${statBox('Fragments', `${o.shards}`)}</div>
+    <div class="actions"><button class="btn go sm" data-act="xp:1" ${canXp ? '' : 'disabled'}>Manuel ×1</button>${o.stars < 5 && !canStar ? `<button class="btn gem sm" data-act="star" disabled>Éveiller (${o.shards}/${need})</button>` : ''}</div>`;
+  return h + '</div></div>';
 }
 function useManuals(id, n) {
   const o = S.heroes[id], cap = heroCap();

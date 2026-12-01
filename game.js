@@ -510,6 +510,42 @@ function drawBuilding(b, t, opt = {}) {
     circ(c[0], y, 9, grad(c[0], y - 9, c[0], y + 9, [shade(RES[d.prod].color, 1.3), RES[d.prod].color, shade(RES[d.prod].color, 0.7)]), null);
   }
   if (opt.hp != null && opt.hp < 1) bar(c[0], ty - 8, 44, opt.hp, opt.hp > 0.5 ? '#7ef0a0' : opt.hp > 0.25 ? '#ffd34d' : '#ff6b5a');
+  if (scene === 'home' && b.lvl >= 1 && b.type !== 'mur') levelPlaque(b, t);
+}
+// le bâtiment peut-il être amélioré tout de suite ? (ressources, bâtisseur, niveau du Cœur)
+function canUpgradeNow(b) {
+  const d = BUILD[b.type], nl = b.lvl + 1;
+  if (b.upg || b.lvl < 1 || nl > d.max || d.res === 'perles') return false;
+  if (b.type !== 'coeur' && nl > coreLvl()) return false;
+  if (S.res[d.res] < costOf(b.type, nl)) return false;
+  return timeOf(b.type, nl) === 0 || buildersBusy() < buildersTotal();
+}
+// plaque de pierre gravée du niveau, plantée devant le bâtiment, et flèche verte si on peut l'améliorer
+function levelPlaque(b, t) {
+  const s = BUILD[b.type].size, p = iso(b.x + 0.25, b.y + s + 0.1), x = p[0] - 4, y = p[1] - 4;
+  const w = 20, h = 22, txt = String(b.lvl);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, 13, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(x, y); ctx.transform(1, -0.18, 0, 1, 0, 0);
+  // tranche de la pierre puis face avant
+  ctx.fillStyle = '#4e4854'; ctx.beginPath(); ctx.roundRect(-w / 2 + 3, -h - 2, w, h, 4); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, '#b8b2bc'); g.addColorStop(0.55, '#8e8894'); g.addColorStop(1, '#6a6470');
+  ctx.fillStyle = g; ctx.strokeStyle = '#2a2430'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, 4); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-w / 2 + 3, -h + 2); ctx.lineTo(w / 2 - 3, -h + 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(60,50,60,.35)'; ctx.fillRect(-w / 2 + 4, -7, 3, 2); ctx.fillRect(w / 2 - 7, -h + 6, 2, 3); // éclats
+  ctx.font = `900 ${txt.length > 1 ? 12 : 14}px Fredoka, Trebuchet MS, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(30,20,30,.75)'; ctx.fillText(txt, 0.8, -h / 2 + 1.2); // gravure
+  ctx.fillStyle = '#fff4dc'; ctx.fillText(txt, 0, -h / 2);
+  ctx.restore();
+  if (canUpgradeNow(b)) {
+    const ax = x + 13, ay = y - h - 4 + Math.sin(t * 5 + b.id) * 2.5;
+    ctx.save(); ctx.translate(ax, ay);
+    ctx.fillStyle = '#3bd46a'; ctx.strokeStyle = '#0e4a22'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(8, -1); ctx.lineTo(3.5, -1); ctx.lineTo(3.5, 8); ctx.lineTo(-3.5, 8); ctx.lineTo(-3.5, -1); ctx.lineTo(-8, -1); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(4, -3); ctx.lineTo(0, -3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
 }
 function bar(x, y, w, k, col) {
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 7);
