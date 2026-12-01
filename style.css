@@ -201,10 +201,10 @@ h2 { font-weight: 700; letter-spacing: .3px; }
 #tuto-text { font-size: 16px; line-height: 1.45; min-height: 70px; margin: 6px 0 10px; }
 .tuto-btns { display: flex; gap: 8px; justify-content: flex-end; } #tuto.story .tuto-btns { justify-content: center; }
 #tuto-skip { background: none; color: #fff; opacity: .6; font-family: inherit; font-size: 14px; }
-.npc-eyes { transform-origin: 100px 97px; animation: eyeblink 4s infinite; }
+.npc-eyes { transform-origin: 100px 96.5px; animation: eyeblink 4s infinite; }
 @keyframes eyeblink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
-#tuto.talking .npc-mouth { animation: talk .18s infinite alternate; transform-origin: 100px 123px; }
-@keyframes talk { to { transform: scaleY(2.2); } }
+#tuto.talking .npc-mouth { animation: talk .18s infinite alternate; transform-origin: 100px 122px; }
+@keyframes talk { to { transform: scaleY(1.5); } }
 .npc-glow { animation: gemGlow 1.6s ease-in-out infinite alternate; } @keyframes gemGlow { to { opacity: .8; } }
 @media (max-width: 600px) { #tuto-face { width: 80px; height: 80px; } #tuto-text { font-size: 14px; min-height: 60px; } #tuto.story #tuto-face { width: 140px; height: 140px; margin-top: -80px; } }
 
@@ -306,3 +306,62 @@ h2 { color: #ffe6a8; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
 .victory .v-face svg { width: 100%; height: 100%; }
 .victory h2 { font-size: 26px; background: linear-gradient(90deg, #ffe08a, #7af0a0, #ffe08a); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .victory p { font-size: 15px; line-height: 1.5; }
+
+/* ---------- Elya : respiration et cheveux ---------- */
+.npc-body { animation: npcBreathe 3.6s ease-in-out infinite; transform-origin: 100px 200px; }
+@keyframes npcBreathe { 50% { transform: translateY(-1.2px) scaleY(1.006); } }
+.npc-hair { animation: npcHair 4.4s ease-in-out infinite; transform-origin: 100px 60px; }
+@keyframes npcHair { 50% { transform: rotate(.8deg); } }
+
+/* ---------- Menu repliable (écran allégé) ---------- */
+#c-more { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#c-more .arrow { display: inline-block; transition: transform .2s; color: #ffd67a; }
+body.hud-open #c-more .arrow { transform: rotate(180deg); }
+body:not(.hud-open) #c-core, body:not(.hud-open) #c-builders, body:not(.hud-open) #c-pop, body:not(.hud-open) #c-mode { display: none; }
+body:not(.hud-open) #c-field:not(.alert) { display: none; }
+body:not(.hud-open) #c-storm:not(.alert):not(.warnc) { display: none; }
+body:not(.hud-open) #c-quest { max-width: min(300px, 62vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#c-more small { opacity: .75; font-weight: 600; }
+@media (max-width: 600px) {
+  .ev-btn span { display: none; }
+  .ev-btn { width: 44px; padding: 5px 0; border-radius: 50%; }
+  .ev-ico { width: 26px; height: 26px; }
+  #hud-right { gap: 6px; }
+}
+
+/* ---------- Escouades ---------- */
+.squad-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; margin: 6px 0 12px; }
+.sqb { text-align: left; padding: 7px 10px; border-radius: 12px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04)); border: 1px solid rgba(255,214,120,.25); color: #fff; font: inherit; display: flex; flex-direction: column; gap: 2px; }
+.sqb span { font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sqb.on { border: 2px solid #ffd34d; box-shadow: 0 0 12px rgba(255,211,77,.45); background: linear-gradient(180deg, rgba(255,211,77,.22), rgba(255,211,77,.06)); }
+.sqb.lock { opacity: .5; }
+.squad-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.slot { border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; font-size: 12px; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); min-height: 130px; justify-content: center; }
+.slot.empty { border-style: dashed; opacity: .6; } .slot.empty span { font-size: 30px; }
+.pull.pick { cursor: pointer; } .pull.pick:hover { filter: brightness(1.2); transform: translateY(-2px); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+
+/* ---------- Notifications cliquables ---------- */
+#toast.link { pointer-events: auto; cursor: pointer; border-color: #ffd67a; }
+#toast.link:hover { filter: brightness(1.15); }
+#toast .tgo { color: #ffd67a; margin-left: 4px; }
+/* ---------- Équipement ---------- */
+.gear-slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+.gslot, .gear { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); cursor: pointer; font-size: 12px; }
+.gslot { flex-direction: column; align-items: flex-start; gap: 1px; }
+.gear-list { display: flex; flex-direction: column; gap: 6px; } .gear > div { flex: 1; }
+.gi { font-size: 22px; }
+.rC { border-color: #a0a8b8; } .rR { border-color: #5aa8ff; box-shadow: inset 0 0 12px rgba(90,168,255,.15); } .rE { border-color: #b07cff; box-shadow: inset 0 0 12px rgba(176,124,255,.2); } .rL { border-color: #ffb347; box-shadow: inset 0 0 14px rgba(255,179,71,.25); }
+/* ---------- Extinction des mutants ---------- */
+.ext-banner { display: flex; gap: 14px; align-items: center; margin: -18px -18px 12px; padding: 16px 18px; border-radius: 20px 20px 0 0; border-bottom: 2px solid #d9b25a;
+  background: radial-gradient(ellipse at 20% 50%, rgba(255,120,60,.35), transparent 60%), linear-gradient(180deg, #3a1e2a, #1a1020); }
+.ext-planet { width: 64px; height: 64px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #ffb07a, #c0502a 45%, #4a1a14 80%); box-shadow: 0 0 22px rgba(255,120,60,.6), inset -8px -8px 16px rgba(0,0,0,.5); }
+.duel { display: flex; align-items: center; gap: 10px; }
+.duel .side { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: rgba(255,255,255,.06); border-radius: 14px; padding: 10px; }
+.duel-log { min-height: 92px; margin: 10px 0; font-size: 13px; opacity: .9; } .duel-log div:first-child { color: #ffe6a8; font-weight: 700; }
+.mutant-ico { width: 86px; height: 86px; border-radius: 50%; border: 3px solid #c0392b; background: radial-gradient(circle at 50% 40%, #9ad89a, #2a4a2a 70%); box-shadow: 0 0 16px rgba(120,255,140,.5); position: relative; }
+.mutant-ico::after { content: "☢"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 40px; color: #eaffd0; text-shadow: 0 0 10px #5af08a; }
+.mutant-ico.k1 { background: radial-gradient(circle at 50% 40%, #8ab0a0, #1e3a38 70%); } .mutant-ico.k2 { background: radial-gradient(circle at 50% 40%, #c8b0d8, #3a2448 70%); } .mutant-ico.k3 { background: radial-gradient(circle at 50% 40%, #5af08a, #14402a 70%); }
+.ext-ico { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffb07a, #c0502a 50%, #4a1a14 85%); box-shadow: 0 0 8px rgba(255,120,60,.8); position: relative; }
+.ext-ico::after { content: "☢"; position: absolute; inset: 0; display: grid; place-items: center; color: #eaffd0; font-size: 15px; }
+.ship-cd { color: #7affa8; }

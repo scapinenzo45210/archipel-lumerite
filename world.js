@@ -47,7 +47,7 @@ function ensureTitan() {
   if (coreLvl() < 3 || S.world.nodes.some(n => n.boss) || now() < (S.world.titanNext || 0)) return;
   const lvl = 8 + coreLvl() * 2;
   S.world.nodes.push({ id: S.world.nid++, type: 'beast', boss: true, kind: 4, lvl, name: BEASTS[4].name, x: clamp(HOME[0] + 7, 2, WN - 2), y: clamp(HOME[1] - 6, 2, WN - 2) });
-  if (typeof toast === 'function') toast('☢ Le Titan du Grand Éclair est apparu sur la carte !', 3500);
+  if (typeof toast === 'function') toast('☢ Le Titan du Grand Éclair est apparu sur la carte !', 4000, () => { setScene('world'); const n = S.world.nodes.find(n => n.boss); if (n) { cam.x = W / 2 - n.x * TS * cam.z; cam.y = H / 2 - n.y * TS * cam.z; openNode(n); } });
 }
 function removeNode(node) {
   if (!node || !S.world) return;
@@ -139,7 +139,7 @@ function worldTick(ts, live) {
         : m.lostTarget ? `${m.name} avait disparu à l'arrivée.`
         : m.win ? `Victoire contre ${m.name} niv. ${m.lvl} : ${loadTxt} (${m.lost} pertes)` : `Défaite contre ${m.name} niv. ${m.lvl} (${m.lost} pertes)`;
       report(txt);
-      if (live) toast(txt, 3000);
+      if (live) toast(txt, 3000, () => { setScene('world'); openMarches(); });
       S.world.marches.splice(S.world.marches.indexOf(m), 1);
     }
   }
@@ -231,7 +231,13 @@ function tapWorld(sx, sy) {
   const [x, y] = screenToWorld(sx, sy);
   if (wdist([x, y], HOME) < 1.4) return setScene('home');
   let best = null, bd = 1.1;
-  for (const n of S.world.nodes) { const d = wdist([x, y], [n.x, n.y + (n.type === 'beast' ? 0 : 0.1)]); if (d < bd) { bd = d; best = n; } }
+  for (const n of S.world.nodes) {
+    // un mutant est grand : on vise toute sa silhouette (des pieds à la tête), pas seulement ses pieds
+    let d;
+    if (n.type === 'beast') { const h = n.boss ? 2.6 : 1.5, yy = clamp(y, n.y - h, n.y + 0.4); d = wdist([x, y], [n.x, yy]) * 0.9; }
+    else d = wdist([x, y], [n.x, n.y + 0.1]);
+    if (d < bd) { bd = d; best = n; }
+  }
   if (best) openNode(best);
 }
 function openNode(n) {
@@ -248,24 +254,30 @@ function openNode(n) {
       return `<h2>☢ ${n.name} <small class="dim">niv. ${n.lvl}</small></h2><p class="desc">Le premier survivant touché par le Grand Éclair. La Lumérite a envahi son corps et l'a rendu colossal. Il faut une armée entière et tes meilleurs héros pour l'abattre. Il revient 6 heures après sa défaite.</p>
         <div class="stats">${statBox('Puissance', '⚡ ' + fmt(bp))}${statBox('Ta meilleure armée', '⚡ ' + fmt(troopPower(S.army, bestFreeHero())))}${statBox('Trajet', fmtT(tr))}
         ${statBox('Butin', `${resIco('perles')} 300 · ${itemIco('boussole')} 5 · ${itemIco('manuel')} 15`)}</div>
-        <div class="actions"><button class="btn warn" data-act="send">Attaquer le Titan</button></div>`;
+        ${armyHome() ? '<div class="actions"><button class="btn warn" data-act="send">Attaquer le Titan</button></div>' : noTroopsHtml()}`;
     }
     if (n.type === 'beast') {
       const bp = beastPower(n.lvl);
       return `<h2>${n.name} <small class="dim">niv. ${n.lvl}</small></h2><p class="desc">Un survivant transformé par les radiations rôde. Vaincs-la pour obtenir des Manuels de bord, des ressources et parfois une Boussole des vents.</p>
         <div class="stats">${statBox('Puissance', '⚡ ' + fmt(bp))}${statBox('Ta meilleure armée', '⚡ ' + fmt(troopPower(S.army, bestFreeHero())))}${statBox('Trajet', fmtT(tr))}
         ${statBox('Butin', `${itemIco('manuel')} ${n.lvl}+ · ${resIco('cuivre')} ${fmt(250 * n.lvl)} · ${resIco('perles')} ${5 * n.lvl}`)}</div>
-        <div class="actions"><button class="btn warn" data-act="send">Attaquer</button></div>`;
+        ${armyHome() ? '<div class="actions"><button class="btn warn" data-act="send">Attaquer</button></div>' : noTroopsHtml()}`;
     }
     return `<h2>${n.name} <small class="dim">niv. ${n.lvl}</small></h2><p class="desc">Une île rivale gorgée de ressources. Lance un raid : déploie tes troupes et ton escouade de héros pour la piller.</p>
-      <div class="stats">${statBox('Niveau du Cœur ennemi', n.lvl)}${statBox('Ton escouade', S.squad.map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'aucune')}
+      ${squadsOpen() > 1 ? `<div class="squad-bar">${[0, 1, 2, 3].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>` : ''}
+      <div class="stats">${statBox('Niveau du Cœur ennemi', n.lvl)}${statBox('Escouade ' + (S.sqActive + 1), S.squad.map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'aucune')}
       ${statBox('Troupes prêtes', Object.values(S.army).reduce((a, b) => a + b, 0))}</div>
-      <div class="actions"><button class="btn warn" data-act="raid">Lancer un raid</button></div>`;
+      ${armyHome() || S.squad.some(id => !heroBusy(id)) ? '<div class="actions"><button class="btn warn" data-act="raid">Lancer un raid</button></div>' : noTroopsHtml()}`;
   }, {
     send: () => { openDispatch(n); return 'keep'; },
     raid: () => { startRaid(n); return 'keep'; },
+    army: () => { setScene('home'); openArmy(); return 'keep'; },
+    sqSet: i => setActiveSquad(+i),
   });
 }
+// pas de troupes à la maison : on le dit clairement et on propose d'aller en former
+const armyHome = () => Object.values(S.army).reduce((a, b) => a + b, 0);
+const noTroopsHtml = () => `<p class="desc bad">⚠ Aucune troupe à la maison : tes troupes sont en marche ou n'ont pas encore été formées.</p><div class="actions"><button class="btn go" data-act="army">⚔ Former des troupes</button></div>`;
 const bestFreeHero = () => Object.keys(S.heroes).filter(id => !heroBusy(id)).sort((a, b) => heroPower(b) - heroPower(a))[0] || null;
 function openDispatch(n) {
   const D = { troops: {}, hero: bestFreeHero() };

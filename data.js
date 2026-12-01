@@ -50,12 +50,18 @@ const BUILD = {
     hp: l => 420 + 150 * l, top: '#55606e', side: '#383f49', h: 16, def: { range: 7, dmg: l => 14 + 7 * l, cd: 0.9, ground: true, air: false } },
   baliste: { name: 'Baliste céleste', desc: 'Tire de lourds carreaux sur les cibles au sol et aériennes.', size: 2, max: 6, res: 'cuivre', base: 600, t: 30,
     hp: l => 380 + 130 * l, top: '#6f5a3f', side: '#4a3c2a', h: 22, def: { range: 9, dmg: l => 24 + 10 * l, cd: 1.5, ground: true, air: true } },
+  caserne: { name: "Caserne d'escouade", desc: "Abrite une escouade de 3 héros. Chaque caserne ouvre une nouvelle escouade (4 au maximum) et renforce ses héros : +3 % de PV et de dégâts par niveau.", size: 2, max: 6, res: 'cuivre', base: 400, t: 30,
+    hp: l => 450 + 150 * l, top: '#7a5aa8', side: '#4e3a6e', h: 16 },
+  forge: { name: 'Forge des héros', desc: "Forge et améliore l'équipement de tes héros : armes, armures, casques et talismans.", size: 2, max: 6, res: 'cuivre', base: 900, t: 60,
+    hp: l => 500 + 160 * l, top: '#8a5a3a', side: '#5a3a26', h: 18 },
+  chantier: { name: 'Chantier naval', desc: 'Construit et améliore le Cuirassé céleste qui accompagne tes héros en raid et tire une Salve de Lumérite toutes les 20 secondes.', size: 3, max: 6, res: 'ether', base: 800, t: 60,
+    hp: l => 600 + 180 * l, top: '#5a6a8a', side: '#3a4a5e', h: 14 },
   hangar: { name: 'Abri de bâtisseur', desc: "Abrite un bâtisseur mécanique : un chantier de plus en parallèle.", size: 2, max: 1, res: 'perles',
     hp: l => 300, top: '#d9b45a', side: '#9a7d38', h: 12, instant: true },
   mur: { name: 'Rempart', desc: 'Bloque les troupes au sol ennemies. Amélioration instantanée.', size: 1, max: 6, res: 'cuivre', base: 50, t: 0,
     hp: l => 300 * l, top: '#9aa3ad', side: '#6b737c', h: 12 },
 };
-const SHOP_ORDER = ['cabane', 'serre', 'mine', 'extracteur', 'grenier', 'coffre', 'reservoir', 'infirmerie', 'academie', 'phare', 'canon', 'baliste', 'mur', 'atelier', 'quai', 'hangar'];
+const SHOP_ORDER = ['cabane', 'serre', 'mine', 'extracteur', 'grenier', 'coffre', 'reservoir', 'infirmerie', 'academie', 'phare', 'caserne', 'forge', 'chantier', 'canon', 'baliste', 'mur', 'atelier', 'quai', 'hangar'];
 
 // Nombre maximum par niveau du Cœur (index = niveau - 1)
 const LIMITS = {
@@ -63,6 +69,8 @@ const LIMITS = {
   coffre: [1, 1, 2, 2, 3, 3], reservoir: [1, 1, 2, 2, 3, 3], grenier: [1, 1, 2, 2, 3, 3], cabane: [3, 4, 5, 6, 7, 8],
   infirmerie: [0, 1, 1, 1, 1, 1], academie: [0, 1, 1, 1, 1, 1], phare: [1, 1, 1, 1, 1, 1],
   atelier: [1, 1, 1, 1, 1, 1], quai: [1, 1, 2, 2, 3, 3], canon: [1, 2, 2, 3, 3, 4],
+  caserne: [1, 1, 2, 2, 3, 4],
+  forge: [0, 0, 1, 1, 1, 1], chantier: [0, 1, 1, 1, 1, 1], // 1re escouade dès le niv. 1, 2e au niv. 3, 3e au niv. 5, 4e au niv. 6
   baliste: [0, 1, 1, 2, 2, 3], hangar: [2, 3, 3, 4, 4, 5], mur: [0, 20, 40, 60, 80, 100],
 };
 
@@ -108,6 +116,7 @@ const HEROES = {
   noor: { name: 'Noor Ancre', r: 'R', cls: 'garde', color: '#6fa0b0', hp: 800, atk: 24, range: 1, skill: { k: 'hp', v: 0.03 }, lore: "Docker solide comme un rocher flottant." },
   kael: { name: 'Kael Rafale', r: 'R', cls: 'assaut', color: '#ff8a5a', hp: 500, atk: 38, range: 1, skill: { k: 'atk', v: 0.03 }, lore: "Corsaire repenti… la plupart du temps." },
   pip: { name: 'Pip le Mousse', r: 'C', cls: 'assaut', color: '#ffe08a', hp: 380, atk: 22, range: 1, skill: { k: 'loot', v: 0.05 }, lore: "Le plus jeune de l'équipage, le plus doué pour trouver des trésors." },
+  ashka: { name: 'Ashka Lamecendre', r: 'E', cls: 'assaut', color: '#ff6a3a', hp: 1000, atk: 66, range: 1, skill: { k: 'atk', v: 0.06 }, special: true, lore: "Survivante de la planète Nécrosa, elle a juré d'éteindre jusqu'au dernier mutant. Sa lame de cendre ne s'émousse jamais." },
   vesna: { name: 'Vesna Corde', r: 'C', cls: 'eclaireur', color: '#a8e07e', hp: 340, atk: 18, range: 3, skill: { k: 'gather', v: 0.04 }, lore: "Grimpeuse qui récolte là où personne n'ose aller." },
 };
 const RECRUIT_GEMS = 150;
@@ -179,6 +188,7 @@ const DAILY = [
   { k: 'raids', txt: 'Lance 1 raid', n: 1, pts: 20 },
   { k: 'recruits', txt: 'Recrute 1 héros', n: 1, pts: 15 },
   { k: 'expe', txt: "Franchis 1 étape d'Expédition", n: 1, pts: 15 },
+  { k: 'extinction', txt: 'Gagne 1 duel de L\'Extinction des mutants', n: 1, pts: 15 },
 ];
 const DAILY_CHESTS = [
   { pts: 20, rew: { perles: 30, manuel: 2 } },

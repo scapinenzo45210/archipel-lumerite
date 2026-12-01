@@ -30,6 +30,7 @@ function openBuilding(b) {
       st += statBox('Cibles', d.def.air ? 'Sol & air' : 'Sol uniquement');
     }
     if (b.type === 'quai') st += statBox("Capacité d'armée", d.army(l), nx(l2 => d.army(l2)));
+    if (b.type === 'caserne') st += statBox("Bonus de l'escouade", `+${3 * l} % PV et dégâts`, nx(l2 => `+${3 * l2} %`));
     if (b.type === 'atelier') {
       const un = Object.values(TROOPS).filter(t => t.atelier <= l).map(t => t.name).join(', ');
       const nt = Object.values(TROOPS).find(t => t.atelier === nl);
@@ -41,6 +42,9 @@ function openBuilding(b) {
         <button class="btn sm" data-act="wm" ${b.w <= 0 ? 'disabled' : ''}>−</button>
         <button class="btn sm" data-act="wp" ${b.w >= slots(b) || healthy() - assigned() <= 0 ? 'disabled' : ''}>+</button></div>`;
     }
+    if (b.type === 'caserne') h += squadPanel(casernes().indexOf(b), b);
+    if (b.type === 'forge') h += forgePanel(b);
+    if (b.type === 'chantier') h += chantierPanel(b);
     h += '<div class="actions">';
     if (b.upg) {
       const rem = (b.upg.end - now()) / 1000, k = (now() - b.upg.start) / (b.upg.end - b.upg.start);
@@ -81,7 +85,30 @@ function openBuilding(b) {
     recruit: () => openHeroes('recruit'),
     pop: () => openPopulation(),
     move: () => startPlacing(b.type, b),
+    sqAdd: id => { const i = casernes().indexOf(b); if (squadOf(id) >= 0 || S.squads[i].length >= 3) return; S.squads[i].push(id); save(); },
+    sqDel: id => { const i = casernes().indexOf(b); S.squads[i] = S.squads[i].filter(x => x !== id); linkSquad(); save(); },
+    sqAct: () => setActiveSquad(casernes().indexOf(b)),
+    ...forgeActs(b),
   });
+}
+// escouade d'une caserne : 3 emplacements, héros disponibles, escouade active
+function squadPanel(i, b) {
+  if (i < 0 || i > 3) return '<p class="desc">Cette caserne est en surplus : il y a déjà 4 escouades.</p>';
+  if (b.lvl < 1) return `<p class="desc">Escouade n°${i + 1} : disponible une fois la caserne construite.</p>`;
+  const sq = S.squads[i], act = S.sqActive === i;
+  let h = `<h3>Escouade n°${i + 1} ${act ? '<span class="ok">· active</span>' : ''}</h3><div class="squad-slots">`;
+  for (let k = 0; k < 3; k++) {
+    const id = sq[k];
+    h += id ? `<div class="slot full" style="border-color:${RARITY[HEROES[id].r].color}">${heroAvatar(id, 64)}<b>${HEROES[id].name.split(' ')[0]}</b><small>Niv. ${S.heroes[id].lvl} · ⚡ ${heroPower(id)}</small><button class="btn sm" data-act="sqDel:${id}">Retirer</button></div>`
+      : '<div class="slot empty"><span>+</span><small>Emplacement libre</small></div>';
+  }
+  h += '</div>';
+  const free = Object.keys(S.heroes).filter(id => squadOf(id) < 0);
+  if (sq.length < 3 && free.length) h += `<p class="desc">Héros disponibles :</p><div class="pulls">${free.map(id => `<div class="pull pick" data-act="sqAdd:${id}" style="border-color:${RARITY[HEROES[id].r].color}">${heroAvatar(id, 46)}<b>${HEROES[id].name.split(' ')[0]}</b><small>⚡ ${heroPower(id)}</small></div>`).join('')}</div>`;
+  else if (sq.length < 3) h += '<p class="desc">Tous tes héros sont déjà dans une escouade. Recrute-en au Phare des héros !</p>';
+  if (!act) h += '<div class="actions"><button class="btn go" data-act="sqAct">Rendre cette escouade active</button></div>';
+  else h += "<p class=\"desc\">L'escouade active part en raid et en expédition, et ses talents renforcent toute ton armée.</p>";
+  return h;
 }
 function finishNow(b) {
   const c = gemCost((b.upg.end - now()) / 1000);
@@ -256,8 +283,8 @@ const heroCap = () => 10 * Math.max(1, levelOf('phare'));
 const xpNeed = l => 50 * l;
 const starNeed = s => 10 * s;
 function heroAvatar(id, size = 54) {
-  const H = HEROES[id];
-  return `<div class="avatar" style="width:${size}px;height:${size}px;background:radial-gradient(circle at 50% 35%,${H.color},#1d1538 75%);border-color:${RARITY[H.r].color}"><span>${H.name[0]}</span></div>`;
+  const H = HEROES[id], img = GL.ok && GL.heroPortrait ? GL.heroPortrait(id) : null;
+  return `<div class="avatar" style="width:${size}px;height:${size}px;background:radial-gradient(circle at 50% 35%,${H.color},#1d1538 75%);border-color:${RARITY[H.r].color}">${img ? `<img src="${img}" alt="">` : `<span>${H.name[0]}</span>`}</div>`;
 }
 const starsTxt = n => '★'.repeat(n) + '<span class="dim">' + '★'.repeat(5 - n) + '</span>';
 let heroTab = 'list', heroSel = null, lastPulls = [];
@@ -280,13 +307,16 @@ function openHeroes(tab) {
       if (lastPulls.length) h += `<h3>Résultat</h3><div class="pulls">${lastPulls.map(p => `<div class="pull" style="border-color:${RARITY[HEROES[p.id].r].color}">${heroAvatar(p.id, 46)}<b>${HEROES[p.id].name}</b><small>${p.isNew ? '<span class="ok">Nouveau !</span>' : '+' + p.shards + ' fragments'}</small></div>`).join('')}</div>`;
       return h;
     }
-    h += `<p class="desc">Escouade (${S.squad.length}/3) : ses héros combattent dans les raids et leurs talents bonifient toute l'armée. Niveau max : ${heroCap()} (Phare niv. ${levelOf('phare')}). Manuels : ${itemIco('manuel')} ${S.items.manuel || 0}</p><div class="cards heroes">`;
+    h += `<p class="desc">Escouades ouvertes : ${squadsOpen()}/4 (une par Caserne d'escouade) · active : n°${S.sqActive + 1}. Niveau max : ${heroCap()} (Phare niv. ${levelOf('phare')}). Manuels : ${itemIco('manuel')} ${S.items.manuel || 0}</p>`;
+    h += `<div class="squad-bar">${[0, 1, 2, 3].map(i => i < squadsOpen()
+      ? `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`
+      : `<div class="sqb lock"><b>Escouade ${i + 1}</b><span>🔒 Caserne n°${i + 1} (Cœur niv. ${[1, 3, 5, 6][i]})</span></div>`).join('')}</div><div class="cards heroes">`;
     const ids = Object.keys(HEROES).sort((a, b) => (S.heroes[b] ? 1 : 0) - (S.heroes[a] ? 1 : 0) || 'LERC'.indexOf(HEROES[a].r) - 'LERC'.indexOf(HEROES[b].r));
     for (const id of ids) {
       const H = HEROES[id], o = S.heroes[id];
       h += `<div class="card hero ${o ? '' : 'locked'}" data-act="${o ? 'sel:' + id : ''}" style="border-color:${RARITY[H.r].color}">
         ${heroAvatar(id)}<span class="t">${H.name}</span><span style="color:${RARITY[H.r].color}">${RARITY[H.r].name} · ${CLASSES[H.cls]}</span>
-        ${o ? `<span>Niv. ${o.lvl} · ${starsTxt(o.stars)}</span><span>⚡ ${heroPower(id)}${S.squad.includes(id) ? ' · <b class="ok">Escouade</b>' : ''}</span>` : '<span class="dim">Pas encore recruté</span>'}</div>`;
+        ${o ? `<span>Niv. ${o.lvl} · ${starsTxt(o.stars)}</span><span>⚡ ${heroPower(id)}${squadOf(id) >= 0 ? ` · <b class="ok">Escouade ${squadOf(id) + 1}</b>` : ''}</span>` : '<span class="dim">Pas encore recruté</span>'}</div>`;
     }
     return h + '</div>';
   }, {
@@ -300,12 +330,14 @@ function openHeroes(tab) {
       o.shards -= need; o.stars++; toast(`${HEROES[heroSel].name} passe à ${o.stars} étoiles !`); save();
     },
     squad: () => {
-      const i = S.squad.indexOf(heroSel);
-      if (i >= 0) S.squad.splice(i, 1);
-      else if (S.squad.length >= 3) return toast("L'escouade est complète (3 héros max)");
+      const i = squadOf(heroSel);
+      if (i >= 0) S.squads[i] = S.squads[i].filter(x => x !== heroSel);
+      else if (S.squad.length >= 3) return toast("L'escouade active est complète (3 héros max)");
       else S.squad.push(heroSel);
-      save();
+      linkSquad(); save();
     },
+    sqSet: i => setActiveSquad(+i),
+    gslot: s => gearActs(heroSel).gslot(s), gequip: x => gearActs(heroSel).gequip(x), gunequip: () => gearActs(heroSel).gunequip(),
   });
 }
 function heroDetail(id) {
@@ -322,9 +354,9 @@ function heroDetail(id) {
       <button class="btn go" data-act="xp:1" ${!S.items.manuel || o.lvl >= cap ? 'disabled' : ''}>Manuel ×1 (${S.items.manuel || 0})</button>
       <button class="btn go" data-act="xp:max" ${!S.items.manuel || o.lvl >= cap ? 'disabled' : ''}>Utiliser tout</button>
       <button class="btn gem" data-act="star" ${o.stars >= 5 || o.shards < starNeed(o.stars) ? 'disabled' : ''}>Éveiller ★</button>
-      <button class="btn ${S.squad.includes(id) ? 'warn' : ''}" data-act="squad">${S.squad.includes(id) ? "Retirer de l'escouade" : "Ajouter à l'escouade"}</button>
+      <button class="btn ${squadOf(id) >= 0 ? 'warn' : ''}" data-act="squad">${squadOf(id) >= 0 ? `Retirer de l'escouade ${squadOf(id) + 1}` : `Ajouter à l'escouade ${S.sqActive + 1}`}</button>
       <button class="btn" data-act="tab:list">← Retour</button>
-    </div>`;
+    </div>${heroGearHtml(id)}`;
 }
 function useManuals(id, n) {
   const o = S.heroes[id], cap = heroCap();
@@ -345,7 +377,7 @@ function rollHero() {
     for (const k of ['L', 'E', 'R', 'C']) { if (x < RARITY[k].rate) { r = k; break; } x -= RARITY[k].rate; }
   }
   S.pity = (r === 'E' || r === 'L') ? 0 : S.pity + 1;
-  return pick(Object.keys(HEROES).filter(id => HEROES[id].r === r));
+  return pick(Object.keys(HEROES).filter(id => HEROES[id].r === r && !HEROES[id].special));
 }
 function recruit(n) {
   const useB = S.items.boussole >= n, gems = n === 10 ? RECRUIT_GEMS * 9 : RECRUIT_GEMS;
@@ -355,7 +387,7 @@ function recruit(n) {
   lastPulls = [];
   for (let i = 0; i < n; i++) {
     const id = rollHero();
-    if (!S.heroes[id]) { S.heroes[id] = { lvl: 1, xp: 0, stars: 1, shards: 0 }; lastPulls.push({ id, isNew: true }); if (S.squad.length < 3) S.squad.push(id); }
+    if (!S.heroes[id]) { S.heroes[id] = { lvl: 1, xp: 0, stars: 1, shards: 0 }; lastPulls.push({ id, isNew: true }); if (S.squad.length < 3 && squadOf(id) < 0) S.squad.push(id); }
     else { const sh = RARITY[HEROES[id].r].dup; S.heroes[id].shards += sh; lastPulls.push({ id, shards: sh }); }
   }
   stat('recruits', n);
@@ -447,7 +479,7 @@ function openQuests() {
     main: () => {
       const q = MAIN_QUESTS[S.quests.main]; if (!q) return;
       const [v, n] = q.check(); if (v < n) return;
-      giveRew(q.rew); S.quests.main++; toast('Quête accomplie !'); save();
+      giveRew(q.rew); S.quests.main++; toast('Quête accomplie !', 2500, () => openQuests()); save();
     },
     chest: i => { i = +i; if (S.quests.claimed.includes(i)) return; giveRew(DAILY_CHESTS[i].rew); S.quests.claimed.push(i); toast('Coffre ouvert !'); save(); },
   });

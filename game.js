@@ -48,7 +48,7 @@ function newGame() {
     pop: { n: 6, sick: 0, morale: 80, auto: true, acc: { arrive: 0, leave: 0, sick: 0, heal: 0 } },
     field: { on: true, over: false, auto: true },
     storm: { on: false, next: now() + SURV.stormEvery[0] * 60000, end: 0, warned: false },
-    heroes: { pip: { lvl: 1, xp: 0, stars: 1, shards: 0 } }, squad: ['pip'], pity: 0,
+    heroes: { pip: { lvl: 1, xp: 0, stars: 1, shards: 0 } }, squads: [['pip'], [], [], []], sqActive: 0, pity: 0,
     research: {}, rsch: null, world: null,
     quests: { main: 0, day: '', prog: {}, claimed: [] },
     stats: { collect: 0, trained: 0, recruits: 0, research: 0, gathered: 0, gathers: 0, beasts: 0, raids: 0, raidWins: 0, storms: 0 },
@@ -60,13 +60,34 @@ function newGame() {
   addB('coffre', 13 + o, 6 + o, 1); addB('reservoir', 10 + o, 15 + o, 1); addB('grenier', 13 + o, 15 + o, 1);
   addB('atelier', 5 + o, 5 + o, 1); addB('quai', 15 + o, 15 + o, 1); addB('canon', 16 + o, 6 + o, 1); addB('hangar', 5 + o, 15 + o, 1);
   addB('phare', 6 + o, 13 + o, 1); addB('cabane', 7 + o, 18 + o, 1); addB('cabane', 10 + o, 18 + o, 1);
+  addB('caserne', 13 + o, 18 + o, 1);
   S.gv = 32;
+  linkSquad();
 }
 function save() { if (S) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } } }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.v === 2) { S = d; if (S.field.auto === undefined) S.field.auto = true; if (!S.opts) S.opts = { music: true, sfx: true }; if (!S.gv) { for (const b of S.b) { b.x += 4; b.y += 4; } S.gv = 32; } return; } } catch (e) { /* sauvegarde illisible */ }
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.v === 2) { S = d; if (S.field.auto === undefined) S.field.auto = true; if (!S.opts) S.opts = { music: true, sfx: true }; if (!S.gv) { for (const b of S.b) { b.x += 4; b.y += 4; } S.gv = 32; } migrateSquads(); return; } } catch (e) { /* sauvegarde illisible */ }
   newGame();
 }
+
+/* ---------------- Escouades ----------------
+   4 escouades de 3 héros ; chaque Caserne d'escouade construite en ouvre une.
+   S.squad désigne toujours l'escouade active (raids, expédition, talents). */
+function linkSquad() { S.sqActive = clamp(S.sqActive || 0, 0, 3); S.squad = S.squads[S.sqActive]; }
+function migrateSquads() {
+  if (!S.squads) { S.squads = [(S.squad || []).slice(0, 3), [], [], []]; S.sqActive = 0; }
+  if (!S.b.some(b => b.type === 'caserne')) { const p = findSpot('caserne'); if (p) addB('caserne', p.x, p.y, 1); }
+  linkSquad();
+}
+const casernes = () => S.b.filter(b => b.type === 'caserne').sort((a, b) => a.id - b.id);
+const squadsOpen = () => Math.min(4, casernes().filter(b => b.lvl >= 1).length);
+const squadOf = id => S.squads.findIndex(sq => sq.includes(id));
+// bonus de la caserne : +3 % PV et dégâts par niveau pour les héros de son escouade
+const squadBonus = id => { const i = squadOf(id), c = casernes()[i]; return i >= 0 && c && c.lvl >= 1 && i < squadsOpen() ? 1 + 0.03 * c.lvl : 1; };
+function setActiveSquad(i) { if (i < 0 || i >= squadsOpen()) return; S.sqActive = i; linkSquad(); save(); }
+
+// centre la caméra sur un bâtiment
+function focusB(b) { const s = BUILD[b.type].size, c = iso(b.x + s / 2, b.y + s / 2); cam.x = W / 2 - c[0] * cam.z; cam.y = H * 0.4 - c[1] * cam.z; }
 
 /* ---------------- Règles ---------------- */
 const coreLvl = () => (S.b.find(b => b.type === 'coeur') || { lvl: 1 }).lvl;
@@ -162,8 +183,8 @@ function fixWorkers() {
 const maxHeroLvl = () => Math.max(0, ...Object.values(S.heroes).map(h => h.lvl));
 function heroStats(id) {
   const H = HEROES[id], o = S.heroes[id];
-  const m = (1 + 0.12 * (o.lvl - 1)) * (1 + 0.25 * (o.stars - 1));
-  return { hp: Math.round(H.hp * m), atk: Math.round(H.atk * m) };
+  const m = (1 + 0.12 * (o.lvl - 1)) * (1 + 0.25 * (o.stars - 1)) * squadBonus(id), gb = typeof gearBonus === 'function' ? gearBonus(id) : { hp: 1, atk: 1 };
+  return { hp: Math.round(H.hp * m * gb.hp), atk: Math.round(H.atk * m * gb.atk) };
 }
 const heroPower = id => { const s = heroStats(id); return Math.round(s.hp / 10 + s.atk); };
 function power() {
@@ -183,8 +204,8 @@ function stat(k, n = 1) {
 function stormTick(ts, live) {
   const st = S.storm;
   if (!st.on) {
-    if (!st.warned && st.next - ts < SURV.warnBefore * 1000) { st.warned = true; if (live) toast(S.field.auto ? '☢ Vague de radiations dans 5 minutes ! Le Champ passera en surcharge automatiquement.' : '☢ Vague de radiations dans 5 minutes ! Pense à activer la surcharge du Champ.', 4000); }
-    if (ts >= st.next) { st.on = true; st.end = st.next + SURV.stormDur * 1000; if (live) sfx('alarm'); if (live) toast('☢ Les retombées du Grand Éclair s\'abattent sur l\'île !', 3000); }
+    if (!st.warned && st.next - ts < SURV.warnBefore * 1000) { st.warned = true; if (live) toast(S.field.auto ? '☢ Vague de radiations dans 5 minutes ! Le Champ passera en surcharge automatiquement.' : '☢ Vague de radiations dans 5 minutes ! Pense à activer la surcharge du Champ.', 4000, () => openField()); }
+    if (ts >= st.next) { st.on = true; st.end = st.next + SURV.stormDur * 1000; if (live) sfx('alarm'); if (live) toast('☢ Les retombées du Grand Éclair s\'abattent sur l\'île !', 3000, () => openField()); }
   } else if (ts >= st.end) {
     st.on = false; st.warned = false;
     st.next = st.end + rand(SURV.stormEvery[0], SURV.stormEvery[1]) * 60000;
@@ -206,12 +227,12 @@ function tick(dt, ts, live) {
   for (const b of S.b) {
     if (b.upg && ts >= b.upg.end) {
       b.lvl = b.upg.to; b.upg = null;
-      if (live) { sfx('done'); toast(`${BUILD[b.type].name} niv. ${b.lvl} terminé !`); addFx({ type: 'spark', x: b.x + BUILD[b.type].size / 2, y: b.y + BUILD[b.type].size / 2 }); }
+      if (live) { sfx('done'); toast(`${BUILD[b.type].name} niv. ${b.lvl} terminé !`, 3000, () => { if (scene !== 'home') setScene('home'); focusB(b); openBuilding(b); }); addFx({ type: 'spark', x: b.x + BUILD[b.type].size / 2, y: b.y + BUILD[b.type].size / 2 }); }
     }
   }
   if (S.rsch && ts >= S.rsch.end) {
     S.research[S.rsch.id] = S.rsch.to;
-    if (live) toast(`Recherche terminée : ${RESEARCH[S.rsch.id].name} niv. ${S.rsch.to}`);
+    if (live) toast(`Recherche terminée : ${RESEARCH[S.rsch.id].name} niv. ${S.rsch.to}`, 3500, () => openResearch());
     S.rsch = null; stat('research');
   }
   for (const b of producers()) { const r = prodRate(b); if (r) b.store = Math.min(BUILD[b.type].store(b.lvl), b.store + r * dt / 3600); }
@@ -225,23 +246,23 @@ function tick(dt, ts, live) {
   const A = S.pop.acc;
   if (!fieldOK()) {
     A.sick += dt;
-    if (A.sick >= SURV.sickEvery) { A.sick = 0; if (healthy() > 0) { S.pop.sick++; if (live) toast('☢ Un colon a été irradié !'); } }
+    if (A.sick >= SURV.sickEvery) { A.sick = 0; if (healthy() > 0) { S.pop.sick++; if (live) toast('☢ Un colon a été irradié !', 3500, () => openPopulation()); } }
   } else A.sick = 0;
   if (S.pop.sick > 0) { A.heal += dt * healRate() / 60; while (A.heal >= 1 && S.pop.sick > 0) { A.heal--; S.pop.sick--; } } else A.heal = 0;
   if (S.pop.morale >= 60 && S.pop.n < housing() && S.res.vivres > 0) {
     A.arrive += dt;
-    if (A.arrive >= SURV.arriveEvery) { A.arrive = 0; S.pop.n++; if (live) toast('Un nouveau colon rejoint ton île !'); }
+    if (A.arrive >= SURV.arriveEvery) { A.arrive = 0; S.pop.n++; if (live) toast('Un nouveau colon rejoint ton île !', 3500, () => openPopulation()); }
   } else A.arrive = 0;
   if (S.pop.morale < 20 && S.pop.n > 1) {
     A.leave += dt;
-    if (A.leave >= SURV.leaveEvery) { A.leave = 0; S.pop.n--; S.pop.sick = Math.min(S.pop.sick, S.pop.n); if (live) toast('Un colon a quitté ton île… (moral trop bas)'); }
+    if (A.leave >= SURV.leaveEvery) { A.leave = 0; S.pop.n--; S.pop.sick = Math.min(S.pop.sick, S.pop.n); if (live) toast('Un colon a quitté ton île… (moral trop bas)', 3500, () => openPopulation()); }
   } else A.leave = 0;
   fixWorkers();
   S.ev.refT -= dt;
   if (S.ev.offer && ts > S.ev.offer.exp) S.ev.offer = null;
   if (S.ev.refT <= 0) {
     S.ev.refT = rand(420, 720);
-    if (!S.ev.offer) { S.ev.offer = { n: randi(2, 4), exp: ts + 180000 }; if (live) toast('Des naufragés dérivent vers ton île !', 3000); }
+    if (!S.ev.offer) { S.ev.offer = { n: randi(2, 4), exp: ts + 180000 }; if (live) toast('Des naufragés dérivent vers ton île !', 3000, () => openRefugees()); }
   }
   trainTick(ts);
   worldTick(ts, live);
@@ -612,9 +633,11 @@ function buildingAt(list, sx, sy) {
   const sorted = [...list].sort((a, b) => (b.x + b.y + BUILD[b.type].size) - (a.x + a.y + BUILD[a.type].size));
   for (const b of sorted) {
     const d = BUILD[b.type];
-    for (const off of [d.h * 0.7 * cam.z, 0]) {
-      const g = screenToGrid(sx, sy + off);
-      if (g.x >= b.x && g.x < b.x + d.size && g.y >= b.y && g.y < b.y + d.size) return b;
+    // on teste toute la hauteur du bâtiment (modèle 3D), du sol jusqu'au toit
+    const top = (GL.ok ? GL.topOf(b) : d.h) * cam.z;
+    for (let k = 0; k <= 8; k++) {
+      const g = screenToGrid(sx, sy + top * 0.85 * k / 8);
+      if (g.x >= b.x - 0.1 && g.x < b.x + d.size + 0.1 && g.y >= b.y - 0.1 && g.y < b.y + d.size + 0.1) return b;
     }
   }
   return null;
@@ -623,7 +646,7 @@ function collect(b) {
   const d = BUILD[b.type];
   const got = gain(d.prod, b.store);
   b.store -= got;
-  if (got < 1) { toast(`Stockage de ${RES[d.prod].name.toLowerCase()} plein !`); return false; }
+  if (got < 1) { toast(`Stockage de ${RES[d.prod].name.toLowerCase()} plein !`, 3500, () => openBuilding(b)); return false; }
   addFx({ type: 'text', x: b.x + 1, y: b.y + 1, text: '+' + fmt(got), color: RES[d.prod].color });
   stat('collect'); sfx('collect');
   save();
@@ -668,10 +691,14 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 const statBox = (lbl, val, next) => `<div class="stat">${lbl}<b>${val}</b>${next != null ? `<span class="nx">→ ${next}</span>` : ''}</div>`;
 
 let toastT = 0;
-function toast(msg, ms = 2000) {
-  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
+// toast(message, durée, action) : toucher la notification mène au sujet concerné
+let toastGo = null;
+function toast(msg, ms = 2000, go = null) {
+  const el = $('#toast'); el.innerHTML = msg + (go ? ' <b class="tgo">›</b>' : ''); el.classList.add('show'); el.classList.toggle('link', !!go);
+  toastGo = go; if (go) ms = Math.max(ms, 3500);
+  clearTimeout(toastT); toastT = setTimeout(() => { el.classList.remove('show'); toastGo = null; }, ms);
 }
+$('#toast').addEventListener('click', () => { const go = toastGo; if (!go) return; $('#toast').classList.remove('show'); toastGo = null; go(); });
 
 /* ---------------- HUD ---------------- */
 const BOTTOM = {
@@ -709,6 +736,8 @@ function updateHud() {
   $('#r-perles .val').textContent = fmt(S.res.perles);
   if (scene === 'home') {
     $('#c-core').innerHTML = `Cœur niv. ${coreLvl()} · <span class="pw">⚡ ${fmt(power())}</span>`;
+    { const st0 = S.storm, tl0 = ((st0.on ? st0.end : st0.next) - now()) / 1000;
+      $('#c-more').innerHTML = `<span>Cœur ${coreLvl()} · <span class="pw">⚡ ${fmt(power())}</span> · 👥 ${S.pop.n} · ☢ ${st0.on ? '<span class="bad">' + fmtT(tl0) + '</span>' : fmtT(tl0)}</span><span class="arrow">▾</span>`; }
     $('#c-builders').textContent = `Bâtisseurs ${buildersTotal() - buildersBusy()}/${buildersTotal()}`;
     const idle = healthy() - assigned();
     $('#c-pop').innerHTML = `Colons ${S.pop.n}/${housing()}${S.pop.sick ? ` · <span class="bad">${S.pop.sick} malade${S.pop.sick > 1 ? 's' : ''}</span>` : ''}${idle > 0 ? ` · ${idle} libre${idle > 1 ? 's' : ''}` : ''}<br><small>Moral ${Math.round(S.pop.morale)} %</small><div class="mbar"><b style="width:${S.pop.morale}%"></b></div>`;
@@ -803,6 +832,7 @@ $('#c-field').onclick = () => openField();
 $('#c-mode').onclick = () => { S.field.auto = !S.field.auto; if (S.field.auto) { S.field.on = true; S.field.over = S.storm.on; } toast(S.field.auto ? 'Champ en mode automatique' : 'Champ en mode manuel'); save(); updateHud(); };
 $('#c-ref').onclick = () => openRefugees();
 $('#c-quest').onclick = () => openQuests();
+$('#c-more').onclick = () => { document.body.classList.toggle('hud-open'); S.opts.hudOpen = document.body.classList.contains('hud-open'); save(); };
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (placing) stopPlacing(); else closeModal(); }
   if (e.key === 'Enter' && placing) confirmPlacing();
@@ -863,6 +893,8 @@ function renderIsland(dt, t) {
 function renderIsland3D(dt, t, battle, list) {
   const B = islandBounds(battle ? list : null);
   ctx.drawImage(GL.render(list, t, dt, battle), 0, 0, W, H);
+  // léger vignettage : le regard va vers le centre de l'île
+  { const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vg.addColorStop(0, 'rgba(20,10,40,0)'); vg.addColorStop(1, 'rgba(20,10,40,.38)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H); }
   ctx.save(); ctx.translate(cam.x, cam.y); ctx.scale(cam.z, cam.z);
   if (battle) {
     ctx.fillStyle = `rgba(255,80,80,${0.07 + Bt.flash * 0.25})`;

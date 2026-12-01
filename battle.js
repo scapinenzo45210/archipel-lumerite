@@ -61,7 +61,7 @@ function startRaid(node) {
   const lb = 1 + heroBonus('loot');
   for (const x of b) for (const r in lootMax) { x.loot[r] = Math.floor(x.loot[r] * lb); lootMax[r] += x.loot[r]; }
   Bt = {
-    b, occ: occupancy(b), forbid, units: [], proj: [], time: 150, started: false, over: false, flash: 0, L, node,
+    b, occ: occupancy(b), forbid, units: [], proj: [], time: 150, started: false, over: false, flash: 0, L, node, shipT: SHIP.every * 0.5, salvo: null,
     heroes: S.squad.filter(id => !heroBusy(id)), sel: null, loot: { cuivre: 0, ether: 0, vivres: 0 }, lootMax, coreDead: false, pct: 0, name: node.name,
     atk: 1 + rb('atk') + heroBonus('atk'), hpm: 1 + rb('hp') + heroBonus('hp'),
   };
@@ -138,9 +138,21 @@ function damageBuilding(b, dmg) {
     Bt.pct = Math.round(all.filter(x => x.dead).length / all.length * 100);
   }
 }
+// Salve de Lumérite du Cuirassé céleste : toutes les 20 s, frappe la zone la plus fortifiée
+function shipSalvo() {
+  const L = shipLvl(), alive = Bt.b.filter(b => !b.dead && b.type !== 'mur'); if (!L || !alive.length) return;
+  let best = null, bs = -1;
+  for (const b of alive) { const [cx, cy] = bCenter(b); let sc = 0; for (const o of alive) { const [ox, oy] = bCenter(o); if (Math.hypot(ox - cx, oy - cy) < SHIP.radius(L)) sc += o.hp; } if (sc > bs) { bs = sc; best = [cx, cy]; } }
+  Bt.salvo = { x: best[0], y: best[1], t: 0 };
+  for (const b of Bt.b) { if (b.dead) continue; const [cx, cy] = bCenter(b); if (Math.hypot(cx - best[0], cy - best[1]) < SHIP.radius(L) + BUILD[b.type].size / 2) damageBuilding(b, SHIP.dmg(L)); }
+  addFx({ type: 'boom', x: best[0], y: best[1], r: 3, dur: 1, h: 6 }); addFx({ type: 'text', x: best[0], y: best[1], text: 'Salve de Lumérite !', color: '#7affa8', dur: 1.6 });
+  sfx('boom');
+}
 function battleStep(dt) {
   if (Bt.over) return;
   if (Bt.started) Bt.time -= dt;
+  if (Bt.started && shipLvl() > 0) { Bt.shipT -= dt; if (Bt.shipT <= 0) { Bt.shipT = SHIP.every; shipSalvo(); } }
+  if (Bt.salvo) { Bt.salvo.t += dt; if (Bt.salvo.t > 1.2) Bt.salvo = null; }
   Bt.flash = Math.max(0, Bt.flash - dt * 1.5);
   for (const u of Bt.units) {
     if (u.hp <= 0) continue;
@@ -299,4 +311,5 @@ function updateBattleHud() {
   $('#b-stars').innerHTML = [0, 1, 2].map(i => `<span class="${i < stars() ? 'on' : ''}">★</span>`).join('');
   $('#b-pct').textContent = Bt.pct + ' %';
   $('#b-end').textContent = Bt.started ? 'Terminer' : 'Retraite';
+  $('#b-pct').innerHTML = Bt.pct + ' %' + (shipLvl() ? `<br><small class="ship-cd">🚀 Salve ${Bt.started ? Math.ceil(Bt.shipT) + ' s' : 'prête'}</small>` : '');
 }

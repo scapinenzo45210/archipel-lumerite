@@ -36,7 +36,7 @@ const today = () => new Date().toDateString();
 /* ---------------- Expédition ---------------- */
 // puissance engagée : toutes les troupes à la maison + l'escouade de héros
 function expePower() {
-  let p = troopPower(S.army, null);
+  let p = troopPower(S.army, null) + (shipLvl() ? SHIP.power(shipLvl()) : 0);
   for (const id of S.squad) if (S.heroes[id]) { const s = heroStats(id); p += Math.round(Math.sqrt(s.hp * s.atk) * 2 * (1 + rb('atk'))); }
   return p;
 }
@@ -71,6 +71,7 @@ function openExpedition() {
       }
       return h;
     }
+    if (squadsOpen() > 1) h += `<div class="squad-bar">${[0, 1, 2, 3].filter(i => i < squadsOpen()).map(i => `<button class="sqb ${S.sqActive === i ? 'on' : ''}" data-act="sqSet:${i}"><b>Escouade ${i + 1}</b><span>${S.squads[i].map(id => HEROES[id].name.split(' ')[0]).join(', ') || 'vide'}</span></button>`).join('')}</div>`;
     h += `<div class="expe-vs"><div class="side"><b>Ta puissance</b><span class="pw big">⚔ ${fmt(pw)}</span><small class="dim">troupes à la maison + escouade de héros</small></div>
       <div class="vs">VS</div>
       <div class="side"><b style="color:${foe.col}">${foe.name}</b><span class="pw big">⚔ ${fmt(req)}</span><small class="dim">puissance conseillée</small></div></div>`;
@@ -97,6 +98,7 @@ function openExpedition() {
       save();
     },
     expeDone: () => { expeFight = null; },
+    sqSet: i => setActiveSquad(+i),
     expeClaim: () => {
       const p = expePending(); if (p.sec < 60) return;
       giveRew(p.rew); S.expe.t = now(); sfx('coin'); toast('Butin récupéré !'); save();
@@ -173,11 +175,13 @@ function buildFeatHud() {
   d.innerHTML = `
     <button class="ev-btn" id="ev-login"><i class="ev-ico cal-ico"></i><span>Calendrier</span><em class="dot hidden"></em></button>
     <button class="ev-btn" id="ev-supply"><i class="ev-ico box-ico"></i><span id="ev-supply-t">Colis</span><em class="dot hidden"></em></button>
-    <button class="ev-btn" id="ev-expe"><i class="ev-ico expe-ico"></i><span id="ev-expe-t">Expédition</span><em class="dot hidden"></em></button>`;
+    <button class="ev-btn" id="ev-expe"><i class="ev-ico expe-ico"></i><span id="ev-expe-t">Expédition</span><em class="dot hidden"></em></button>
+    <button class="ev-btn" id="ev-ext"><i class="ev-ico ext-ico"></i><span>Extinction</span><em class="dot hidden"></em></button>`;
   document.body.appendChild(d);
   $('#ev-login').onclick = openLogin;
   $('#ev-supply').onclick = claimSupply;
   $('#ev-expe').onclick = openExpedition;
+  $('#ev-ext').onclick = () => openExtinction();
 }
 function updateFeatHud() {
   const el = $('#hud-right'); if (!el) return;
@@ -190,6 +194,7 @@ function updateFeatHud() {
   const p = expePending();
   $('#ev-expe-t').textContent = `Étape ${S.expe.stage}`;
   $('#ev-expe .dot').classList.toggle('hidden', p.sec < EXPE.idleMax * 0.5);
+  if (S.ext) $('#ev-ext .dot').classList.toggle('hidden', !(S.ext.tries > 0));
 }
 initFeatures();
 buildFeatHud();
