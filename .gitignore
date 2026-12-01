@@ -1,0 +1,6 @@
+# images de référence privées : jamais publiées
+inspiration/
+# fichiers système
+desktop.ini
+Thumbs.db
+.DS_Store

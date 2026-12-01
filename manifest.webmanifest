@@ -1,0 +1,14 @@
+{
+  "name": "L'Archipel de Lumérite",
+  "short_name": "Lumérite",
+  "description": "Survie et stratégie sur des îles flottantes : protège tes colons des radiations grâce au Cœur de Lumérite.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1e1540",
+  "theme_color": "#34245e",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

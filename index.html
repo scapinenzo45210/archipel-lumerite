@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>L'Archipel de Lumérite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#34245e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud-top">
+  <div class="res" id="r-cuivre"><i class="ico cuivre"></i><div class="txt"><span class="val">0</span><div class="bar"><b></b></div><small class="cap"></small></div></div>
+  <div class="res" id="r-ether"><i class="ico ether"></i><div class="txt"><span class="val">0</span><div class="bar"><b></b></div><small class="cap"></small></div></div>
+  <div class="res" id="r-vivres"><i class="ico vivres"></i><div class="txt"><span class="val">0</span><div class="bar"><b></b></div><small class="cap"></small></div></div>
+  <div class="res" id="r-perles"><i class="ico perles"></i><div class="txt"><span class="val">0</span></div></div>
+</div>
+
+<div id="hud-left">
+  <div class="chip" id="c-core"></div>
+  <div class="chip" id="c-builders"></div>
+  <button class="chip btn-chip" id="c-pop"></button>
+  <button class="chip btn-chip" id="c-field"></button>
+  <button class="chip btn-chip" id="c-mode"></button>
+  <div class="chip" id="c-storm"></div>
+  <button class="chip btn-chip event hidden" id="c-ref"></button>
+  <button class="chip btn-chip quest" id="c-quest"></button>
+</div>
+
+<div id="hud-world" class="hidden">
+  <div class="chip" id="w-info"></div>
+  <div class="chip dim">Touche une cible · touche ton île pour rentrer</div>
+</div>
+
+<div id="hud-bottom"></div>
+
+<div id="place-bar" class="hidden">
+  <span id="place-info"></span>
+  <button id="place-ok" class="ok">✔ Valider</button>
+  <button id="place-cancel">✖ Annuler</button>
+</div>
+
+<div id="battle-ui" class="hidden">
+  <div id="b-top">
+    <div id="b-name"></div>
+    <div id="b-loot"></div>
+  </div>
+  <div id="b-right">
+    <div id="b-timer"></div>
+    <div id="b-stars"></div>
+    <div id="b-pct"></div>
+  </div>
+  <div id="b-actions">
+    <button id="b-end" class="danger">Terminer</button>
+  </div>
+  <div id="b-troops"></div>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="sheet">
+    <button class="close" id="modal-close">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<button id="btn-gear" title="Options"></button>
+
+<div id="tuto" class="hidden">
+  <div id="tuto-hole"></div>
+  <div id="tuto-arrow"></div>
+  <div id="tuto-box">
+    <div id="tuto-face"></div>
+    <div class="tb">
+      <div class="tn"><b>Elya</b> <small>Archiviste des vents</small><span id="tuto-count"></span></div>
+      <p id="tuto-text"></p>
+      <div class="tuto-btns"><button id="tuto-skip">Passer</button><button id="tuto-next" class="btn go">Suivant ▸</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="vendor/three.min.js"></script>
+<script src="audio.js"></script>
+<script src="data.js"></script>
+<script src="game.js"></script>
+<script src="art.js"></script>
+<script src="systems.js"></script>
+<script src="battle.js"></script>
+<script src="world.js"></script>
+<script src="tutorial.js"></script>
+<script src="gl.js"></script>
+<script src="main.js"></script>
+<script src="features.js"></script>
+<script>if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
